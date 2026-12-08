@@ -3,9 +3,12 @@ import { createBrowserRouter, type RouteObject } from "react-router"
 import { AppShell } from "@/components/layout/app-shell"
 import { navigation, type Role } from "@/config/navigation"
 import { GuestOnly, RequireRole, RootRedirect } from "@/features/auth/guards"
+import { AdminAttendancePage } from "@/pages/admin/attendance"
 import { AdminEmployeeDetailPage } from "@/pages/admin/employee-detail"
 import { AdminEmployeesPage } from "@/pages/admin/employees"
 import { AdminOverviewPage } from "@/pages/admin/overview"
+import { AdminSettingsPage } from "@/pages/admin/settings"
+import { EmployeeAttendancePage } from "@/pages/employee/attendance"
 import { EmployeeOverviewPage } from "@/pages/employee/overview"
 import { EmployeeProfilePage } from "@/pages/employee/profile"
 import { LoginPage } from "@/pages/login"
@@ -24,9 +27,12 @@ const modulePages: Record<Role, Record<string, RouteObject[]>> = {
       { index: true, element: <AdminEmployeesPage /> },
       { path: ":employeeId", element: <AdminEmployeeDetailPage /> },
     ],
+    attendance: [{ index: true, element: <AdminAttendancePage /> }],
+    settings: [{ index: true, element: <AdminSettingsPage /> }],
   },
   employee: {
     profile: [{ index: true, element: <EmployeeProfilePage /> }],
+    attendance: [{ index: true, element: <EmployeeAttendancePage /> }],
   },
 }
 
