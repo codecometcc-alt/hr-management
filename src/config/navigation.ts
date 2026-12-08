@@ -94,7 +94,7 @@ export const navigation: Record<Role, NavItem[]> = {
     },
     {
       title: "My Tasks",
-      description: "Tasks assigned to you.",
+      description: "Your assigned and personal tasks.",
       path: "tasks",
       icon: ListChecks,
     },

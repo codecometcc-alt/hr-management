@@ -9,6 +9,7 @@ import {
   type LucideIcon,
 } from "lucide-react"
 import type { Employee } from "@/features/employees/types"
+import { ProfileTasks } from "@/features/tasks/profile-tasks"
 
 export type ProfileSection = {
   value: string
@@ -40,6 +41,7 @@ export const profileSections: ProfileSection[] = [
     icon: ListChecks,
     emptyTitle: "No tasks yet",
     emptyDescription: "Assigned and completed tasks will appear here once the module is available.",
+    render: (employee) => <ProfileTasks employee={employee} />,
   },
   {
     value: "work-reviews",

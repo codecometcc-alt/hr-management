@@ -14,6 +14,8 @@ import { EmployeeProfilePage } from "@/pages/employee/profile"
 import { LoginPage } from "@/pages/login"
 import { ModulePage } from "@/pages/module-page"
 import { NotFoundPage } from "@/pages/not-found"
+import { TaskDetailPage } from "@/pages/task-detail"
+import { AdminTasksPage, EmployeeTasksPage } from "@/pages/tasks"
 
 const overviewPages: Record<Role, ReactElement> = {
   admin: <AdminOverviewPage />,
@@ -28,11 +30,19 @@ const modulePages: Record<Role, Record<string, RouteObject[]>> = {
       { path: ":employeeId", element: <AdminEmployeeDetailPage /> },
     ],
     attendance: [{ index: true, element: <AdminAttendancePage /> }],
+    tasks: [
+      { index: true, element: <AdminTasksPage /> },
+      { path: ":taskId", element: <TaskDetailPage /> },
+    ],
     settings: [{ index: true, element: <AdminSettingsPage /> }],
   },
   employee: {
     profile: [{ index: true, element: <EmployeeProfilePage /> }],
     attendance: [{ index: true, element: <EmployeeAttendancePage /> }],
+    tasks: [
+      { index: true, element: <EmployeeTasksPage /> },
+      { path: ":taskId", element: <TaskDetailPage /> },
+    ],
   },
 }
 
