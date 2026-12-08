@@ -8,7 +8,9 @@ import {
   Trophy,
   type LucideIcon,
 } from "lucide-react"
+import { useAuth } from "@/features/auth/auth-context"
 import type { Employee } from "@/features/employees/types"
+import { QualityDashboard } from "@/features/reviews/review-views"
 import { ProfileTasks } from "@/features/tasks/profile-tasks"
 
 export type ProfileSection = {
@@ -24,6 +26,11 @@ export type ProfileSection = {
    * Query your own table by `employee.id` (a foreign key to public.employees).
    */
   render?: (employee: Employee) => React.ReactNode
+}
+
+function ProfileReviews({ employee }: { employee: Employee }) {
+  const { role } = useAuth()
+  return <QualityDashboard employeeId={employee.id} basePath={`/${role}/tasks`} />
 }
 
 /** The profile's tabs after "Personal", in display order. */
@@ -49,6 +56,7 @@ export const profileSections: ProfileSection[] = [
     icon: ClipboardCheck,
     emptyTitle: "No reviews yet",
     emptyDescription: "Work quality ratings will appear here once the module is available.",
+    render: (employee) => <ProfileReviews employee={employee} />,
   },
   {
     value: "points",

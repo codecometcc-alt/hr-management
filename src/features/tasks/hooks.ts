@@ -6,7 +6,7 @@ export const messageOf = (e: unknown) =>
   e instanceof ApiError ? e.message : "Something went wrong. Please try again."
 
 /** Loads on mount, on `key` change, on `reload` and when the tab is focused again. */
-function useResource<T>(key: string, load: () => Promise<T>) {
+export function useResource<T>(key: string, load: () => Promise<T>) {
   const [state, setState] = React.useState<{
     key: string
     data: T | null

@@ -13,6 +13,7 @@ import { formatDateTime } from "@/features/attendance/format"
 import { useAttendanceSettings } from "@/features/attendance/hooks"
 import { useAuth } from "@/features/auth/auth-context"
 import { useEmployees } from "@/features/employees/hooks"
+import { TaskReviews } from "@/features/reviews/review-views"
 import { addComment, attachFile, removeFile } from "@/features/tasks/api"
 import { ErrorNote, PriorityBadge, TaskStatusBadge } from "@/features/tasks/badges"
 import { FileList } from "@/features/tasks/file-list"
@@ -160,6 +161,7 @@ function Detail({ task, events, loadError, reload }: { task: Task; events: TaskE
               Waiting for an admin to review your submission.
             </p>
           )}
+          <TaskReviews key={`reviews:${round}`} taskId={task.id} />
         </div>
 
         <Card>

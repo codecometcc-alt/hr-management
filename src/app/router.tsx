@@ -14,6 +14,7 @@ import { EmployeeProfilePage } from "@/pages/employee/profile"
 import { LoginPage } from "@/pages/login"
 import { ModulePage } from "@/pages/module-page"
 import { NotFoundPage } from "@/pages/not-found"
+import { AdminWorkReviewsPage, EmployeePerformancePage } from "@/pages/quality"
 import { TaskDetailPage } from "@/pages/task-detail"
 import { AdminTasksPage, EmployeeTasksPage } from "@/pages/tasks"
 
@@ -34,6 +35,7 @@ const modulePages: Record<Role, Record<string, RouteObject[]>> = {
       { index: true, element: <AdminTasksPage /> },
       { path: ":taskId", element: <TaskDetailPage /> },
     ],
+    "work-reviews": [{ index: true, element: <AdminWorkReviewsPage /> }],
     settings: [{ index: true, element: <AdminSettingsPage /> }],
   },
   employee: {
@@ -43,6 +45,7 @@ const modulePages: Record<Role, Record<string, RouteObject[]>> = {
       { index: true, element: <EmployeeTasksPage /> },
       { path: ":taskId", element: <TaskDetailPage /> },
     ],
+    performance: [{ index: true, element: <EmployeePerformancePage /> }],
   },
 }
 
