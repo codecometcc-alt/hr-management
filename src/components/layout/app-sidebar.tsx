@@ -1,0 +1,68 @@
+import { Briefcase } from "lucide-react"
+import { Link, NavLink } from "react-router"
+import { appName } from "@/config/app"
+import {
+  getRolePath,
+  navigation,
+  roleLabels,
+  type Role,
+} from "@/config/navigation"
+import { cn } from "@/lib/utils"
+
+type AppSidebarProps = {
+  role: Role
+  /** Called after a link is chosen, so the mobile drawer can close. */
+  onNavigate?: () => void
+}
+
+export function AppSidebar({ role, onNavigate }: AppSidebarProps) {
+  return (
+    <div className="flex h-full flex-col">
+      <div className="flex h-14 shrink-0 items-center border-b px-4">
+        <Link
+          to={getRolePath(role)}
+          onClick={onNavigate}
+          className="flex min-w-0 items-center gap-2.5 rounded-md outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+        >
+          <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground">
+            <Briefcase className="size-4" aria-hidden />
+          </span>
+          <span className="flex min-w-0 flex-col leading-tight">
+            <span className="truncate text-sm font-semibold">{appName}</span>
+            <span className="text-xs text-muted-foreground">
+              {roleLabels[role]}
+            </span>
+          </span>
+        </Link>
+      </div>
+
+      <nav aria-label="Main navigation" className="flex-1 overflow-y-auto p-3">
+        <ul className="flex flex-col gap-1">
+          {navigation[role].map((item) => {
+            const Icon = item.icon
+            return (
+              <li key={item.path}>
+                <NavLink
+                  to={getRolePath(role, item.path)}
+                  end={item.path === ""}
+                  onClick={onNavigate}
+                  className={({ isActive }) =>
+                    cn(
+                      "flex h-9 items-center gap-2.5 rounded-md px-3 text-sm font-medium outline-none transition-colors focus-visible:ring-3 focus-visible:ring-ring/50",
+                      isActive
+                        ? "bg-sidebar-accent text-sidebar-accent-foreground"
+                        : "text-muted-foreground hover:bg-sidebar-accent/60 hover:text-sidebar-foreground"
+                    )
+                  }
+                >
+                  <Icon className="size-4 shrink-0" aria-hidden />
+                  <span className="truncate">{item.title}</span>
+                </NavLink>
+              </li>
+            )
+          })}
+        </ul>
+      </nav>
+    </div>
+  )
+}

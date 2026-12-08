@@ -1,14 +1,19 @@
-import { resolve } from "node:path"
+import path from "node:path"
 import tailwindcss from "@tailwindcss/vite"
 import react from "@vitejs/plugin-react"
-import { defineConfig } from "vite"
+import { defineConfig } from "vitest/config"
 
-// https://vite.dev/config/
 export default defineConfig({
   plugins: [react(), tailwindcss()],
   resolve: {
     alias: {
-      "@": resolve(import.meta.dirname, "./src"),
+      "@": path.resolve(import.meta.dirname, "./src"),
+      // Validation rules shared by the browser and the Supabase Edge Function.
+      "@shared": path.resolve(import.meta.dirname, "./supabase/functions/_shared"),
     },
+  },
+  test: {
+    environment: "node",
+    include: ["src/**/*.test.ts", "supabase/**/*.test.ts"],
   },
 })

@@ -1,0 +1,72 @@
+import type * as React from "react"
+import {
+  CalendarCheck,
+  CalendarOff,
+  ClipboardCheck,
+  ListChecks,
+  TrendingUp,
+  Trophy,
+  type LucideIcon,
+} from "lucide-react"
+import type { Employee } from "@/features/employees/types"
+
+export type ProfileSection = {
+  value: string
+  label: string
+  icon: LucideIcon
+  /** Shown in the placeholder until the module provides `render`. */
+  emptyTitle: string
+  emptyDescription: string
+  /**
+   * Future modules: set this to render the section for the given employee,
+   * e.g. `render: (employee) => <AttendanceHistory employeeId={employee.id} />`.
+   * Query your own table by `employee.id` (a foreign key to public.employees).
+   */
+  render?: (employee: Employee) => React.ReactNode
+}
+
+/** The profile's tabs after "Personal", in display order. */
+export const profileSections: ProfileSection[] = [
+  {
+    value: "attendance",
+    label: "Attendance",
+    icon: CalendarCheck,
+    emptyTitle: "No attendance yet",
+    emptyDescription: "Attendance and break records will appear here once the module is available.",
+  },
+  {
+    value: "tasks",
+    label: "Tasks",
+    icon: ListChecks,
+    emptyTitle: "No tasks yet",
+    emptyDescription: "Assigned and completed tasks will appear here once the module is available.",
+  },
+  {
+    value: "work-reviews",
+    label: "Work Reviews",
+    icon: ClipboardCheck,
+    emptyTitle: "No reviews yet",
+    emptyDescription: "Work quality ratings will appear here once the module is available.",
+  },
+  {
+    value: "points",
+    label: "Points",
+    icon: Trophy,
+    emptyTitle: "No points yet",
+    emptyDescription: "Points awarded will appear here once the module is available.",
+  },
+  {
+    value: "leaves",
+    label: "Leaves",
+    icon: CalendarOff,
+    emptyTitle: "No leave records yet",
+    emptyDescription: "Leave requests and balance will appear here once the module is available.",
+  },
+  {
+    value: "performance",
+    label: "Performance",
+    icon: TrendingUp,
+    emptyTitle: "No performance data yet",
+    emptyDescription: "Ratings and trends will appear here once the modules are available.",
+  },
+]

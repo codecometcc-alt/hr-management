@@ -1,0 +1,2 @@
+[functions.admin-employees]
+verify_jwt = false

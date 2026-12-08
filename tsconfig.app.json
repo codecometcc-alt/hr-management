@@ -23,8 +23,13 @@
     "erasableSyntaxOnly": true,
     "noFallthroughCasesInSwitch": true,
     "paths": {
-      "@/*": ["./src/*"]
+      "@/*": ["./src/*"],
+      "@shared/*": ["./supabase/functions/_shared/*"]
     }
   },
-  "include": ["src"]
+  "include": [
+    "src",
+    "supabase/functions/_shared",
+    "supabase/functions/admin-employees/handler.ts"
+  ]
 }
