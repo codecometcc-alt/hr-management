@@ -11,7 +11,7 @@ import {
 import { useAuth } from "@/features/auth/auth-context"
 
 function render(decision: AccessDecision, children?: React.ReactNode) {
-if (decision.kind === "loading") return <LoadingScreen fullScreen />
+if (decision.kind === "loading") return <LoadingScreen />
   if (decision.kind === "redirect") return <Navigate to={decision.to} replace />
   return <>{children}</>
 }
