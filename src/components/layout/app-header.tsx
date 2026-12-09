@@ -10,7 +10,7 @@ export function AppHeader({ role }: { role: Role }) {
   const active = getActiveNavItem(role, pathname)
 
   return (
-    <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center gap-3 border-b bg-background px-4 sm:px-6 lg:px-8">
+    <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center gap-3 border-b bg-background px-4 sm:px-6 lg:px-8 print:hidden">
       <title>{`${active.title} · ${roleLabels[role]} · ${appName}`}</title>
       <MobileNav role={role} />
       <nav aria-label="Breadcrumb">

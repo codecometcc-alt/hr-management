@@ -19,6 +19,14 @@ import { AdminPointsPage, EmployeePointsPage } from "@/pages/points"
 import { AdminWorkReviewsPage, EmployeePerformancePage } from "@/pages/quality"
 import { TaskDetailPage } from "@/pages/task-detail"
 import { AdminTasksPage, EmployeeTasksPage } from "@/pages/tasks"
+import {
+  AdminMonthlyReviewPage,
+  AdminMonthlyReviewsPage,
+} from "@/pages/admin/monthly-reviews"
+import {
+  EmployeeMonthlyReviewPage,
+  EmployeeMonthlyReviewsPage,
+} from "@/pages/employee/monthly-reviews"
 
 const overviewPages: Record<Role, ReactElement> = {
   admin: <AdminOverviewPage />,
@@ -41,9 +49,17 @@ const modulePages: Record<Role, Record<string, RouteObject[]>> = {
     points: [{ index: true, element: <AdminPointsPage /> }],
     leaves: [{ index: true, element: <AdminLeavesPage /> }],
     settings: [{ index: true, element: <AdminSettingsPage /> }],
+    "monthly-reviews": [
+      { index: true, element: <AdminMonthlyReviewsPage /> },
+      { path: ":employeeId/:month", element: <AdminMonthlyReviewPage /> },
+    ],
   },
   employee: {
     profile: [{ index: true, element: <EmployeeProfilePage /> }],
+    "monthly-reviews": [
+      { index: true, element: <EmployeeMonthlyReviewsPage /> },
+      { path: ":month", element: <EmployeeMonthlyReviewPage /> },
+    ],
     attendance: [{ index: true, element: <EmployeeAttendancePage /> }],
     tasks: [
       { index: true, element: <EmployeeTasksPage /> },

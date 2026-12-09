@@ -9,6 +9,7 @@ import {
   Trophy,
   Users,
   UserRound,
+  FileText,
   type LucideIcon,
 } from "lucide-react"
 
@@ -73,6 +74,12 @@ export const navigation: Record<Role, NavItem[]> = {
       icon: CalendarOff,
     },
     {
+      title: "Monthly Reviews",
+      description: "Monthly performance reviews and reports.",
+      path: "monthly-reviews",
+      icon: FileText,
+    },
+    {
       title: "Settings",
       description: "Company and application settings.",
       path: "settings",
@@ -121,6 +128,12 @@ export const navigation: Record<Role, NavItem[]> = {
       description: "Your leave requests and balance.",
       path: "leaves",
       icon: CalendarOff,
+    },
+    {
+      title: "My Monthly Reviews",
+      description: "Your published monthly performance reviews.",
+      path: "monthly-reviews",
+      icon: FileText,
     },
   ],
 }
