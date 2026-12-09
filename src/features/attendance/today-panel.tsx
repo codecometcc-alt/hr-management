@@ -48,7 +48,7 @@ type Props = {
   run: (action: () => Promise<AttendanceState>) => Promise<void>
 }
 
-const phaseLabel: Record<DayPhase, { text: string; variant: "secondary" | "success" | "warning" | "destructive" }> = {
+export const phaseLabel: Record<DayPhase, { text: string; variant: "secondary" | "success" | "warning" | "destructive" }> = {
   not_started: { text: "Not checked in", variant: "secondary" },
   working: { text: "Working", variant: "success" },
   on_break: { text: "On break", variant: "warning" },

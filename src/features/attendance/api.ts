@@ -137,3 +137,21 @@ export function updateSettings(input: SettingsInput) {
     "Could not save the settings."
   )
 }
+
+/** Every attendance row matching the filters. Pages are read in parallel. */
+export async function listAttendanceAll(filters: AttendanceFilters): Promise<AttendanceRecord[]> {
+  const first = await listAttendance(filters, 0)
+  const pages = Math.ceil(first.total / PAGE_SIZE)
+  if (pages <= 1) return first.rows
+  const rest = await Promise.all(
+    Array.from({ length: pages - 1 }, (_, i) => listAttendance(filters, i + 1))
+  )
+  return [...first.rows, ...rest.flatMap((r) => r.rows)]
+}
+
+/** Breaks that are running or paused right now (admin sees everyone's). */
+export async function listActiveBreaks(): Promise<BreakSession[]> {
+  const { data, error } = await supabase.from("break_overview").select("*").neq("status", "ended")
+  if (error) throw toApiError(error, "Could not load breaks.")
+  return data as BreakSession[]
+}

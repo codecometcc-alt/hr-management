@@ -14,6 +14,7 @@ import { isoDateDaysAgo } from "@/features/attendance/format"
 import { useAttendanceList, useAttendanceSettings } from "@/features/attendance/hooks"
 import { Pager } from "@/features/attendance/pager"
 import { useEmployees } from "@/features/employees/hooks"
+import { LeaveDaysPanel } from "@/features/leaves/leave-days-panel"
 
 export function AdminAttendancePage() {
   const { employees } = useEmployees()
@@ -64,6 +65,9 @@ export function AdminAttendancePage() {
             Clear filters
           </Button>
         </div>
+
+        {/* Approved leave for the same filters: authorised days, not absences. */}
+        <LeaveDaysPanel from={from || undefined} to={to || undefined} employeeId={employeeId || undefined} people={byId} />
 
         {list.error ? (
           <EmptyState icon={CalendarCheck} title="Could not load attendance" description={list.error}

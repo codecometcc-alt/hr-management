@@ -13,6 +13,9 @@ import type { Employee } from "@/features/employees/types"
 import { PointsPanel } from "@/features/points/panel"
 import { QualityDashboard } from "@/features/reviews/review-views"
 import { ProfileTasks } from "@/features/tasks/profile-tasks"
+import { AttendanceHistory } from "@/features/dashboard/attendance-history"
+import { LeaveHistory } from "@/features/dashboard/leave-history"
+import { PerformanceProfile } from "@/features/dashboard/performance-profile"
 
 export type ProfileSection = {
   value: string
@@ -42,6 +45,7 @@ export const profileSections: ProfileSection[] = [
     icon: CalendarCheck,
     emptyTitle: "No attendance yet",
     emptyDescription: "Attendance and break records will appear here once the module is available.",
+    render: (employee) => <AttendanceHistory employee={employee} />,
   },
   {
     value: "tasks",
@@ -73,6 +77,7 @@ export const profileSections: ProfileSection[] = [
     icon: CalendarOff,
     emptyTitle: "No leave records yet",
     emptyDescription: "Leave requests and balance will appear here once the module is available.",
+    render: (employee) => <LeaveHistory employee={employee} />,
   },
   {
     value: "performance",
@@ -80,5 +85,6 @@ export const profileSections: ProfileSection[] = [
     icon: TrendingUp,
     emptyTitle: "No performance data yet",
     emptyDescription: "Ratings and trends will appear here once the modules are available.",
+    render: (employee) => <PerformanceProfile employee={employee} />,
   },
 ]

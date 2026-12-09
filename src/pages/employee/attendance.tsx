@@ -13,6 +13,7 @@ import { useAttendanceList, useMyAttendance } from "@/features/attendance/hooks"
 import { Pager } from "@/features/attendance/pager"
 import { TodayPanel } from "@/features/attendance/today-panel"
 import type { AttendanceRecord } from "@/features/attendance/types"
+import { LeaveDaysPanel, TodayLeaveNotice } from "@/features/leaves/leave-days-panel"
 
 export function EmployeeAttendancePage() {
   const my = useMyAttendance()
@@ -41,6 +42,7 @@ export function EmployeeAttendancePage() {
     <>
       <PageHeader title="Attendance" description="Check in, take breaks and review your history." />
 
+      <TodayLeaveNotice />
       {my.loading && <LoadingScreen label="Loading your attendance…" />}
       {my.error && !my.state && (
         <EmptyState
@@ -71,6 +73,8 @@ export function EmployeeAttendancePage() {
           </FormField>
           <Button variant="outline" onClick={() => { setFrom(""); setTo(""); setPage(0) }}>All time</Button>
         </div>
+
+        <LeaveDaysPanel from={from || undefined} to={to || undefined} />
 
         {history.error ? (
           <EmptyState icon={CalendarCheck} title="Could not load history" description={history.error}

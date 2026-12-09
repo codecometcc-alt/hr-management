@@ -29,3 +29,10 @@ export function monthly(rows: { overall: number; created_at: string }[], timeZon
     .sort(([a], [b]) => a.localeCompare(b))
     .map(([month, v]) => ({ month, score: average(v)!, count: v.length }))
 }
+
+/** Approved reviews with a score, `overall` as a number. Analytics use only these. */
+export function finalReviews<T extends { decision: string; overall: number | null }>(rows: T[]) {
+  return rows.flatMap((r) =>
+    r.decision === "approved" && r.overall !== null ? [{ ...r, overall: Number(r.overall) }] : []
+  )
+}

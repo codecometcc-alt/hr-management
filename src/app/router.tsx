@@ -11,6 +11,7 @@ import { AdminSettingsPage } from "@/pages/admin/settings"
 import { EmployeeAttendancePage } from "@/pages/employee/attendance"
 import { EmployeeOverviewPage } from "@/pages/employee/overview"
 import { EmployeeProfilePage } from "@/pages/employee/profile"
+import { AdminLeavesPage, EmployeeLeavesPage } from "@/pages/leaves"
 import { LoginPage } from "@/pages/login"
 import { ModulePage } from "@/pages/module-page"
 import { NotFoundPage } from "@/pages/not-found"
@@ -38,6 +39,7 @@ const modulePages: Record<Role, Record<string, RouteObject[]>> = {
     ],
     "work-reviews": [{ index: true, element: <AdminWorkReviewsPage /> }],
     points: [{ index: true, element: <AdminPointsPage /> }],
+    leaves: [{ index: true, element: <AdminLeavesPage /> }],
     settings: [{ index: true, element: <AdminSettingsPage /> }],
   },
   employee: {
@@ -49,6 +51,7 @@ const modulePages: Record<Role, Record<string, RouteObject[]>> = {
     ],
     points: [{ index: true, element: <EmployeePointsPage /> }],
     performance: [{ index: true, element: <EmployeePerformancePage /> }],
+    leaves: [{ index: true, element: <EmployeeLeavesPage /> }],
   },
 }
 
