@@ -10,6 +10,7 @@ import {
 } from "lucide-react"
 import { useAuth } from "@/features/auth/auth-context"
 import type { Employee } from "@/features/employees/types"
+import { PointsPanel } from "@/features/points/panel"
 import { QualityDashboard } from "@/features/reviews/review-views"
 import { ProfileTasks } from "@/features/tasks/profile-tasks"
 
@@ -64,6 +65,7 @@ export const profileSections: ProfileSection[] = [
     icon: Trophy,
     emptyTitle: "No points yet",
     emptyDescription: "Points awarded will appear here once the module is available.",
+    render: (employee) => <PointsPanel employeeId={employee.id} />,
   },
   {
     value: "leaves",
