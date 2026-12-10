@@ -1,4 +1,3 @@
-import { Briefcase } from "lucide-react"
 import { Link, NavLink } from "react-router"
 import { appName } from "@/config/app"
 import {
@@ -24,8 +23,17 @@ export function AppSidebar({ role, onNavigate }: AppSidebarProps) {
           onClick={onNavigate}
           className="flex min-w-0 items-center gap-2.5 rounded-md outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
         >
-          <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground">
-            <Briefcase className="size-4" aria-hidden />
+          <span className="flex size-8 shrink-0 items-center  justify-center rounded-lg bg-primary text-primary-foreground">
+            <img
+              src={`${import.meta.env.BASE_URL}For_DarkMode.svg`}
+              alt=""
+              className="size-8 shrink-0 object-contain dark:hidden"
+            />
+            <img
+              src={`${import.meta.env.BASE_URL}For_WhiteMode.svg`}
+              alt=""
+              className="hidden size-8 shrink-0 object-contain dark:block"
+            />
           </span>
           <span className="flex min-w-0 flex-col leading-tight">
             <span className="truncate text-sm font-semibold">{appName}</span>
@@ -48,7 +56,7 @@ export function AppSidebar({ role, onNavigate }: AppSidebarProps) {
                   onClick={onNavigate}
                   className={({ isActive }) =>
                     cn(
-                      "flex h-9 items-center gap-2.5 rounded-md px-3 text-sm font-medium outline-none transition-colors focus-visible:ring-3 focus-visible:ring-ring/50",
+                      "flex h-9 items-center gap-2.5 rounded-md px-3 text-sm font-medium transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
                       isActive
                         ? "bg-sidebar-accent text-sidebar-accent-foreground"
                         : "text-muted-foreground hover:bg-sidebar-accent/60 hover:text-sidebar-foreground"

@@ -4,6 +4,7 @@ import { ThemeToggle } from "@/components/layout/theme-toggle"
 import { appName } from "@/config/app"
 import { UserMenu } from "@/components/auth/user-menu"
 import { getActiveNavItem, roleLabels, type Role } from "@/config/navigation"
+import { NotificationCenter } from "@/features/notifications/notification-center"
 
 export function AppHeader({ role }: { role: Role }) {
   const { pathname } = useLocation()
@@ -25,6 +26,7 @@ export function AppHeader({ role }: { role: Role }) {
         </ol>
       </nav>
       <div className="ml-auto flex items-center gap-1">
+        <NotificationCenter />
         <ThemeToggle />
         <UserMenu />
       </div>

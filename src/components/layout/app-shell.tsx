@@ -2,10 +2,12 @@ import { Outlet } from "react-router"
 import { AppHeader } from "@/components/layout/app-header"
 import { AppSidebar } from "@/components/layout/app-sidebar"
 import type { Role } from "@/config/navigation"
+import { NotificationWatchers } from "@/features/notifications/notification-watchers"
 
 export function AppShell({ role }: { role: Role }) {
   return (
     <div className="flex min-h-svh bg-background">
+      <NotificationWatchers role={role} />
       <aside className="sticky top-0 hidden h-svh w-64 shrink-0 border-r bg-sidebar text-sidebar-foreground lg:block print:hidden">
         <AppSidebar role={role} />
       </aside>
