@@ -4,6 +4,7 @@ import {
   ClipboardCheck,
   LayoutDashboard,
   ListChecks,
+  MessageCircle,
   Settings,
   TrendingUp,
   Trophy,
@@ -36,6 +37,12 @@ export const navigation: Record<Role, NavItem[]> = {
         "Company-wide snapshot of attendance, tasks and performance.",
       path: "",
       icon: LayoutDashboard,
+    },
+    {
+      title: "Chat",
+      description: "Message your team in real time.",
+      path: "chat",
+      icon: MessageCircle,
     },
     {
       title: "Employees",
@@ -94,6 +101,12 @@ export const navigation: Record<Role, NavItem[]> = {
       icon: LayoutDashboard,
     },
     {
+      title: "Chat",
+      description: "Message your team in real time.",
+      path: "chat",
+      icon: MessageCircle,
+    },
+    {
       title: "My Profile",
       description: "Your personal and employment details.",
       path: "profile",
@@ -149,3 +162,4 @@ export function getActiveNavItem(role: Role, pathname: string): NavItem {
   const segment = rest.split("/")[0]
   return items.find((item) => item.path === segment) ?? items[0]
 }
+

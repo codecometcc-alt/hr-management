@@ -12,6 +12,7 @@ import { EmployeeAttendancePage } from "@/pages/employee/attendance"
 import { EmployeeOverviewPage } from "@/pages/employee/overview"
 import { EmployeeProfilePage } from "@/pages/employee/profile"
 import { AdminLeavesPage, EmployeeLeavesPage } from "@/pages/leaves"
+import { ChatPage } from "@/pages/chat"
 import { LoginPage } from "@/pages/login"
 import { ModulePage } from "@/pages/module-page"
 import { NotFoundPage } from "@/pages/not-found"
@@ -36,6 +37,10 @@ const overviewPages: Record<Role, ReactElement> = {
 /** Real pages, keyed by role then nav path. Anything missing falls back to ModulePage. */
 const modulePages: Record<Role, Record<string, RouteObject[]>> = {
   admin: {
+    chat: [
+      { index: true, element: <ChatPage role="admin" /> },
+      { path: ":conversationId", element: <ChatPage role="admin" /> },
+    ],
     employees: [
       { index: true, element: <AdminEmployeesPage /> },
       { path: ":employeeId", element: <AdminEmployeeDetailPage /> },
@@ -55,6 +60,10 @@ const modulePages: Record<Role, Record<string, RouteObject[]>> = {
     ],
   },
   employee: {
+    chat: [
+      { index: true, element: <ChatPage role="employee" /> },
+      { path: ":conversationId", element: <ChatPage role="employee" /> },
+    ],
     profile: [{ index: true, element: <EmployeeProfilePage /> }],
     "monthly-reviews": [
       { index: true, element: <EmployeeMonthlyReviewsPage /> },
@@ -108,3 +117,4 @@ export const router = createBrowserRouter([
   roleRoutes("employee"),
   { path: "*", element: <NotFoundPage /> },
 ])
+

@@ -6,17 +6,18 @@ const files = {
   info: "info_notification.mp3",
   warning: "info_notification.mp3",
   deadline: "deadline.mp3",
-} satisfies Record<Tone, string>
+  chat: "Live_Chat.mp3",
+} satisfies Record<Tone | "chat", string>
 
 const MUTE_KEY = "notifications:muted"
 const cache = new Map<string, HTMLAudioElement>()
 const lastPlayed = new Map<string, number>()
-let blocked: Tone | null = null
+let blocked: keyof typeof files | null = null
 
 export const isMuted = () => localStorage.getItem(MUTE_KEY) === "1"
 export const setMuted = (muted: boolean) => localStorage.setItem(MUTE_KEY, muted ? "1" : "0")
 
-export function playSound(tone: Tone) {
+export function playSound(tone: keyof typeof files) {
   if (isMuted()) return
   const file = files[tone]
   // Several files uploaded at once should ring once, not five times.
