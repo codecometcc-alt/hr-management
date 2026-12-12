@@ -51,7 +51,7 @@ function TaskForm({ task, employees, timeZone, onClose, onSaved }: Omit<Props, "
   const [deliverables, setDeliverables] = React.useState(task?.deliverables ?? "")
   const [priority, setPriority] = React.useState<TaskPriority>(task?.priority ?? "medium")
   const [due, setDue] = React.useState(initialDue)
-  const [reward, setReward] = React.useState(String(task?.reward_points ?? 0))
+  const [reward, setReward] = React.useState(String(task?.reward_points ?? 10))
   const [files, setFiles] = React.useState<File[]>([])
   const [error, setError] = React.useState<string | null>(null)
   const [busy, setBusy] = React.useState(false)

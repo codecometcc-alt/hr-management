@@ -1,22 +1,35 @@
 import { ApiError } from "@/features/employees/api"
 import type { Ratings } from "@/features/reviews/logic"
+import { runChecks } from "@/features/points/api"
 import { supabase } from "@/lib/supabase"
 
-export type Feedback = { positive: string; mistakes: string; improvements: string; suggestions: string }
-
-export type Review = Ratings & Feedback & {
-  id: number
-  task_id: string
-  assignee_id: string
-  decision: "approved" | "revision"
-  overall: number | null
-  note: string
-  created_at: string
-  tasks: { title: string } | null
+export type Feedback = {
+  positive: string
+  mistakes: string
+  improvements: string
+  suggestions: string
 }
 
-export async function listReviews(filter: { taskId?: string; employeeId?: string }) {
-  let query = supabase.from("task_reviews").select("*, tasks(title)").order("id", { ascending: false })
+export type Review = Ratings &
+  Feedback & {
+    id: number
+    task_id: string
+    assignee_id: string
+    decision: "approved" | "revision"
+    overall: number | null
+    note: string
+    created_at: string
+    tasks: { title: string } | null
+  }
+
+export async function listReviews(filter: {
+  taskId?: string
+  employeeId?: string
+}) {
+  let query = supabase
+    .from("task_reviews")
+    .select("*, tasks(title)")
+    .order("id", { ascending: false })
   if (filter.taskId) query = query.eq("task_id", filter.taskId)
   if (filter.employeeId) query = query.eq("assignee_id", filter.employeeId)
   const { data, error } = await query
@@ -42,6 +55,10 @@ export async function submitReview(input: {
     p_ratings: input.ratings,
     p_feedback: input.feedback,
   })
+  if (input.approve)
+    await runChecks().catch((e) => console.error("Points not credited yet", e))
   if (error)
-    throw new ApiError(error.code === "P0001" ? error.message : "Could not save the review.")
+    throw new ApiError(
+      error.code === "P0001" ? error.message : "Could not save the review."
+    )
 }

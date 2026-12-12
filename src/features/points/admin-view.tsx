@@ -47,7 +47,14 @@ export function AdminPointsView() {
   const entries = ledger.data ?? []
   const balances = balancesByEmployee(entries, timeZone)
   const thisMonth = monthOf(new Date().toISOString(), timeZone)
-  const monthRows = entries.filter((e) => e.status === "posted" && monthOf(e.created_at, timeZone) === thisMonth)
+  // A reversed entry and its reversal cancel out, so neither is "given" or "deducted".
+  const monthRows = entries.filter(
+    (e) =>
+      e.status === "posted" &&
+      e.reverses_id === null &&
+      e.reversed_by_id === null &&
+      monthOf(e.created_at, timeZone) === thisMonth
+  )
   const given = monthRows.filter((e) => e.amount > 0).reduce((s, e) => s + e.amount, 0)
   const taken = monthRows.filter((e) => e.amount < 0).reduce((s, e) => s - e.amount, 0)
   const pending = entries.filter((e) => e.status === "pending")
@@ -115,6 +122,14 @@ export function AdminPointsView() {
           <TabsPanel value="balances">
             {ledger.loading ? (
               <p className="text-sm text-muted-foreground">Loading points…</p>
+            ) : !ledger.data ? (
+              // Never show zero balances when the history failed to load.
+              <EmptyState
+                icon={Users}
+                title="Could not load points"
+                description={ledger.error ?? undefined}
+                action={<Button variant="outline" onClick={ledger.reload}>Try again</Button>}
+              />
             ) : ranked.length === 0 ? (
               <EmptyState icon={Users} title="No active employees" />
             ) : (
@@ -153,7 +168,7 @@ export function AdminPointsView() {
                           <TableCell className="text-right">
                             <div className="flex justify-end gap-1">
                               <Button size="sm" variant="ghost" onClick={() => showHistory(e.id)}>History</Button>
-                              <Button size="sm" variant="outline" onClick={() => setAdjust({ employeeId: e.id })}>Adjust</Button>
+                              <Button size="sm" variant="outline" disabled={!rules.data} onClick={() => setAdjust({ employeeId: e.id })}>Adjust</Button>
                             </div>
                           </TableCell>
                         </TableRow>

@@ -1,21 +1,38 @@
 import type { PostgrestError } from "@supabase/supabase-js"
 import { ApiError } from "@/features/employees/api"
-import type { LedgerEntry, Rule, RuleKind, RuleOptions, Category } from "@/features/points/types"
+import { toast } from "sonner"
+import type {
+  LedgerEntry,
+  Rule,
+  RuleKind,
+  RuleOptions,
+  Category,
+} from "@/features/points/types"
 import { supabase } from "@/lib/supabase"
 
 const BATCH = 1000
 
 /** Business-rule errors are raised as P0001 with a readable message. */
 function toApiError(error: PostgrestError, fallback: string) {
-  if (error.code === "P0001") return new ApiError(error.message, {}, error.hint ?? undefined)
+  if (error.code === "P0001")
+    return new ApiError(error.message, {}, error.hint ?? undefined)
   if (/failed to fetch|network/i.test(error.message))
-    return new ApiError("Could not reach the server. Check your connection and try again.")
+    return new ApiError(
+      "Could not reach the server. Check your connection and try again."
+    )
   return new ApiError(fallback)
 }
 
-async function rpc<T = void>(fn: string, args: Record<string, unknown> | undefined, fallback: string) {
+async function rpc<T = void>(
+  fn: string,
+  args: Record<string, unknown> | undefined,
+  fallback: string
+) {
   const { data, error } = await supabase.rpc(fn, args)
-  if (error) throw toApiError(error, fallback)
+  if (error) {
+    console.error(fn, error) // the real database error
+    throw toApiError(error, fallback)
+  }
   return data as T
 }
 
@@ -59,7 +76,9 @@ export const runChecks = () =>
 
 /** Runs the checks first so what is shown is up to date, then loads. */
 export async function loadLedgerFresh(employeeId?: string) {
-  await runChecks().catch(() => undefined) // showing the history matters more
+  await runChecks().catch(() => {
+    toast.error("Points could not be updated", { id: "points-checks" })
+  })
   return listLedger(employeeId)
 }
 
@@ -96,10 +115,18 @@ export const addPoints = (input: AddPointsInput) =>
   )
 
 export const decideEntry = (id: number, approve: boolean, note?: string) =>
-  rpc("points_decide", { p_id: id, p_approve: approve, p_note: note ?? null }, "Could not save the decision.")
+  rpc(
+    "points_decide",
+    { p_id: id, p_approve: approve, p_note: note ?? null },
+    "Could not save the decision."
+  )
 
 export const reverseEntry = (id: number, reason: string) =>
-  rpc<number>("points_reverse", { p_id: id, p_reason: reason }, "Could not reverse the entry.")
+  rpc<number>(
+    "points_reverse",
+    { p_id: id, p_reason: reason },
+    "Could not reverse the entry."
+  )
 
 export type RuleInput = {
   id: string | null
@@ -133,7 +160,11 @@ export const saveRule = (input: RuleInput) =>
   )
 
 export const setRuleActive = (id: string, active: boolean) =>
-  rpc("points_set_rule_active", { p_id: id, p_active: active }, "Could not switch the rule.")
+  rpc(
+    "points_set_rule_active",
+    { p_id: id, p_active: active },
+    "Could not switch the rule."
+  )
 
 export const deleteRule = (id: string) =>
   rpc("points_delete_rule", { p_id: id }, "Could not delete the rule.")
