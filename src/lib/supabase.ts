@@ -1,9 +1,5 @@
 import { createClient } from "@supabase/supabase-js"
-<<<<<<< HEAD
-import { observedFetch } from "@/lib/api-events"
-=======
 import { clearQueries, invalidateQueries } from "@/lib/query-cache"
->>>>>>> 2f5ac9d (dashboard metrics and diagrams added)
 
 const url = import.meta.env.VITE_SUPABASE_URL
 const anonKey = import.meta.env.VITE_SUPABASE_ANON_KEY
@@ -32,17 +28,9 @@ const trackingFetch: typeof fetch = async (input, init) => {
 export const supabase = createClient(
   url ?? "http://127.0.0.1:54321",
   anonKey ?? "missing-anon-key",
-<<<<<<< HEAD
-  {
-    auth: { persistSession: true, autoRefreshToken: true },
-    global: { fetch: observedFetch },
-  }
-)
-=======
   { auth: { persistSession: true, autoRefreshToken: true }, global: { fetch: trackingFetch } }
 )
 
 supabase.auth.onAuthStateChange((event) => {
   if (event === "SIGNED_OUT") clearQueries()
 })
->>>>>>> 2f5ac9d (dashboard metrics and diagrams added)
