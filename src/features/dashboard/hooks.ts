@@ -1,7 +1,6 @@
 import * as React from "react"
-import { listActiveBreaks, listAttendanceAll } from "@/features/attendance/api"
+import { getMyState, getSettings, listActiveBreaks, listAttendanceAll } from "@/features/attendance/api"
 import { isoDateDaysAgo } from "@/features/attendance/format"
-import { useAttendanceSettings } from "@/features/attendance/hooks"
 import {
   absenceCutoffPassed,
   attendanceIssues,
@@ -11,114 +10,130 @@ import {
   rankings,
   taskCounts,
 } from "@/features/dashboard/logic"
-import { useEmployees } from "@/features/employees/hooks"
-import { listLeaveDays } from "@/features/leaves/api"
-import { useLeaveRequests, useLeaveSettings } from "@/features/leaves/hooks"
+import { listEmployees } from "@/features/employees/api"
+import { getLeaveSettings, getLeaveSummary, listLeaveDays, listLeaveRequests } from "@/features/leaves/api"
 import { loadLedgerFresh } from "@/features/points/api"
 import { listReviews } from "@/features/reviews/api"
-import { useResource, useTasks } from "@/features/tasks/hooks"
+import { listTasks } from "@/features/tasks/api"
+import { messageOf } from "@/features/tasks/hooks"
+import { useCachedQuery } from "@/lib/query-cache"
+
+/** How old data may get before a visit fetches it again. Saves refresh it straight away. */
+const LIVE = 60_000 // who is in, on break, working hours
+const RARE = 30 * 60_000 // settings
+
+/** Enough history for a 30-day range plus the 30 days before it. */
+const HISTORY_DAYS = 60
+
+function combine(queries: { error: unknown; updatedAt: number; fetching: boolean; reload: () => void }[]) {
+  const failed = queries.find((q) => q.error)
+  return {
+    error: failed ? messageOf(failed.error) : null,
+    /** The oldest piece on screen. */
+    updatedAt: Math.min(...queries.map((q) => q.updatedAt)),
+    fetching: queries.some((q) => q.fetching),
+    reload: () => queries.forEach((q) => q.reload()),
+  }
+}
 
 /** Everything the admin dashboard shows, read through the existing modules. */
 export function useAdminDashboard() {
-  const { employees, error: employeesError, reload: reloadEmployees } = useEmployees()
-  const { settings, error: settingsError } = useAttendanceSettings()
-  const timeZone = settings?.timezone
-  const today = companyToday(timeZone)
-  const from = isoDateDaysAgo(30)
+  const from = isoDateDaysAgo(HISTORY_DAYS)
+  const employees = useCachedQuery("employees", listEmployees)
+  const settings = useCachedQuery("attendance-settings", getSettings, RARE)
+  const attendance = useCachedQuery(`attendance:all:${from}`, () => listAttendanceAll({ from }), LIVE)
+  const breaks = useCachedQuery("breaks:active", listActiveBreaks, LIVE)
+  const leaveDays = useCachedQuery(`leave-days:${from}`, () => listLeaveDays(from))
+  const leaveSettings = useCachedQuery("leave-settings", getLeaveSettings, RARE)
+  const leaveRequests = useCachedQuery("leave-requests:all", () => listLeaveRequests())
+  const tasks = useCachedQuery("tasks:all", () => listTasks())
+  const reviews = useCachedQuery("reviews:all", () => listReviews({}))
+  const ledger = useCachedQuery("ledger:all", () => loadLedgerFresh())
 
-  const attendance = useResource(`dash:attendance:${from}`, () => listAttendanceAll({ from }))
-  const breaks = useResource("dash:breaks", listActiveBreaks)
-  const leaveToday = useResource(`dash:leave:${today}`, () => listLeaveDays(today, today))
-  const leaveSettings = useLeaveSettings()
-  const leaveRequests = useLeaveRequests()
-  const tasks = useTasks()
-  const reviews = useResource("dash:reviews:all", () => listReviews({}))
-  const ledger = useResource("points-ledger:all", () => loadLedgerFresh())
-
-  const error =
-    [
-      employeesError,
-      settingsError,
-      attendance.error,
-      breaks.error,
-      leaveToday.error,
-      leaveSettings.error,
-      leaveRequests.error,
-      tasks.error,
-      reviews.error,
-      ledger.error,
-    ].find(Boolean) ?? null
-
-  const reload = () => {
-    reloadEmployees()
-    attendance.reload()
-    breaks.reload()
-    leaveToday.reload()
-    leaveSettings.reload()
-    leaveRequests.reload()
-    tasks.reload()
-    reviews.reload()
-    ledger.reload()
-  }
+  const status = combine([employees, settings, attendance, breaks, leaveDays, leaveSettings, leaveRequests, tasks, reviews, ledger])
 
   const data = React.useMemo(() => {
     if (
-      !employees ||
-      !settings ||
-      !attendance.data ||
-      !breaks.data ||
-      !leaveToday.data ||
-      !leaveSettings.data ||
-      !leaveRequests.data ||
-      !tasks.data ||
-      !reviews.data ||
-      !ledger.data
+      !employees.data || !settings.data || !attendance.data || !breaks.data || !leaveDays.data ||
+      !leaveSettings.data || !leaveRequests.data || !tasks.data || !reviews.data || !ledger.data
     )
       return null
-    const staff = employees.filter((e) => e.role === "employee" && e.status === "active")
+    const timeZone = settings.data.timezone
+    const today = companyToday(timeZone)
+    const staff = employees.data.filter((e) => e.role === "employee" && e.status === "active")
     const staffIds = new Set(staff.map((e) => e.id))
-    const cutoffPassed = absenceCutoffPassed(settings)
+    const cutoffPassed = absenceCutoffPassed(settings.data)
+    const workingDays = leaveSettings.data.working_days
+    const staffTasks = tasks.data.filter((t) => staffIds.has(t.assignee_id))
     const metrics = employeeMetrics({
       employees: staff,
       tasks: tasks.data,
       reviews: reviews.data,
       ledger: ledger.data,
       attendance: attendance.data,
-      timeZone: settings.timezone,
+      timeZone,
       today,
     })
+    const issuesFrom = isoDateDaysAgo(30)
     return {
       today,
-      settings,
+      settings: settings.data,
       cutoffPassed,
+      workingDays,
+      staff,
       people: new Map(staff.map((e) => [e.id, e])),
+      records: attendance.data,
+      leaveDays: leaveDays.data,
       attendance: attendanceToday({
         staff,
         records: attendance.data,
         activeBreaks: breaks.data,
-        leave: leaveToday.data,
+        leave: leaveDays.data.filter((l) => l.leave_date === today),
         today,
-        workingDays: leaveSettings.data.working_days,
+        workingDays,
         cutoffPassed,
       }),
-      tasks: taskCounts(tasks.data.filter((t) => staffIds.has(t.assignee_id))),
+      staffTasks,
+      tasks: taskCounts(staffTasks),
+      metrics,
       ranks: rankings(metrics),
+      reviews: reviews.data.filter((r) => staffIds.has(r.assignee_id)),
+      ledger: ledger.data.filter((e) => staffIds.has(e.employee_id)),
       pendingLeaves: leaveRequests.data.filter((r) => r.status === "pending").length,
-      issues: attendanceIssues(attendance.data, staffIds, today),
+      issues: attendanceIssues(attendance.data.filter((r) => r.work_date >= issuesFrom), staffIds, today),
     }
   }, [
-    employees,
-    settings,
-    today,
-    attendance.data,
-    breaks.data,
-    leaveToday.data,
-    leaveSettings.data,
-    leaveRequests.data,
-    tasks.data,
-    reviews.data,
-    ledger.data,
+    employees.data, settings.data, attendance.data, breaks.data, leaveDays.data,
+    leaveSettings.data, leaveRequests.data, tasks.data, reviews.data, ledger.data,
   ])
 
-  return { data, error, reload }
+  return { data, ...status }
+}
+
+export function useEmployeeDashboard(employeeId: string) {
+  const year = new Date().getFullYear()
+  const from = isoDateDaysAgo(30)
+  const my = useCachedQuery(
+    `my-attendance:${employeeId}`,
+    async () => ({ state: await getMyState(), receivedAt: Date.now() }),
+    LIVE
+  )
+  const settings = useCachedQuery("attendance-settings", getSettings, RARE)
+  const attendance = useCachedQuery(`attendance:${employeeId}:${from}`, () => listAttendanceAll({ employeeId, from }), LIVE)
+  const tasks = useCachedQuery(`tasks:${employeeId}`, () => listTasks(employeeId))
+  const reviews = useCachedQuery(`reviews:${employeeId}`, () => listReviews({ employeeId }))
+  const ledger = useCachedQuery(`ledger:${employeeId}`, () => loadLedgerFresh(employeeId))
+  const leave = useCachedQuery(`leave-summary:${employeeId}:${year}`, () => getLeaveSummary(employeeId, year))
+
+  return {
+    year,
+    my: my.data,
+    settings: settings.data,
+    attendance: attendance.data,
+    tasks: tasks.data,
+    reviews: reviews.data,
+    ledger: ledger.data,
+    leave: leave.data,
+    ...combine([my, settings, attendance, tasks, reviews, ledger, leave]),
+  }
 }

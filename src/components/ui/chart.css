@@ -1,0 +1,17 @@
+/* Chart colours, checked for colour-blind separation in both themes. */
+:root {
+  --viz-1: #2a78d6; /* blue */
+  --viz-2: #eda100; /* amber */
+  --viz-3: #1baf7a; /* green */
+  --viz-4: #4a3aa7; /* violet */
+  --viz-5: #e34948; /* red */
+  --viz-muted: #b4b2ab;
+}
+.dark {
+  --viz-1: #3987e5;
+  --viz-2: #c98500;
+  --viz-3: #199e70;
+  --viz-4: #9085e9;
+  --viz-5: #e66767;
+  --viz-muted: #6b6a66;
+}

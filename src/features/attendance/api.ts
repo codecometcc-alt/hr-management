@@ -138,15 +138,26 @@ export function updateSettings(input: SettingsInput) {
   )
 }
 
-/** Every attendance row matching the filters. Pages are read in parallel. */
+/** Every attendance row matching the filters, read 1000 at a time (one request for most ranges). */
 export async function listAttendanceAll(filters: AttendanceFilters): Promise<AttendanceRecord[]> {
-  const first = await listAttendance(filters, 0)
-  const pages = Math.ceil(first.total / PAGE_SIZE)
-  if (pages <= 1) return first.rows
-  const rest = await Promise.all(
-    Array.from({ length: pages - 1 }, (_, i) => listAttendance(filters, i + 1))
-  )
-  return [...first.rows, ...rest.flatMap((r) => r.rows)]
+  const BATCH = 1000
+  const all: AttendanceRecord[] = []
+  for (let from = 0; ; from += BATCH) {
+    let query = supabase
+      .from("attendance_overview")
+      .select("*")
+      .order("work_date", { ascending: false })
+      .order("check_in_at", { ascending: false })
+      .order("id")
+      .range(from, from + BATCH - 1)
+    if (filters.employeeId) query = query.eq("employee_id", filters.employeeId)
+    if (filters.from) query = query.gte("work_date", filters.from)
+    if (filters.to) query = query.lte("work_date", filters.to)
+    const { data, error } = await query
+    if (error) throw toApiError(error, "Could not load attendance.")
+    all.push(...(data as AttendanceRecord[]))
+    if (data.length < BATCH) return all
+  }
 }
 
 /** Breaks that are running or paused right now (admin sees everyone's). */

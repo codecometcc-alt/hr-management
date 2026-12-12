@@ -1,27 +1,20 @@
 import { Link } from "react-router"
-import { CalendarOff, ClipboardList, ListChecks, Star, Trophy, Wallet } from "lucide-react"
-import { StatCard } from "@/components/shared/stat-card"
+import { AlertTriangle } from "lucide-react"
+import { EmptyState } from "@/components/shared/empty-state"
 import { Badge } from "@/components/ui/badge"
-import { buttonVariants } from "@/components/ui/button"
+import { Button, buttonVariants } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { formatDateTime, formatDuration, formatTime, getPhase, liveTotals } from "@/features/attendance/format"
-import { useAttendanceSettings, useMyAttendance, useNow } from "@/features/attendance/hooks"
+import { useNow } from "@/features/attendance/hooks"
 import { phaseLabel } from "@/features/attendance/today-panel"
 import { useAuth } from "@/features/auth/auth-context"
-import { QualityTrend } from "@/features/dashboard/charts"
+import { EmployeeCharts } from "@/features/dashboard/employee-charts"
+import { useEmployeeDashboard } from "@/features/dashboard/hooks"
+import { DashboardSkeleton, Freshness } from "@/features/dashboard/widgets"
 import type { Employee } from "@/features/employees/types"
-import { useLeaveSummary } from "@/features/leaves/hooks"
-import { fmtDays } from "@/features/leaves/logic"
-import { loadLedgerFresh } from "@/features/points/api"
-import { monthOf, signed, summarize } from "@/features/points/logic"
-import { MonthlyChart } from "@/features/points/summary"
-import { listReviews } from "@/features/reviews/api"
-import { average, finalReviews, score } from "@/features/reviews/logic"
+import { score } from "@/features/reviews/logic"
 import { ErrorNote, TaskStatusBadge } from "@/features/tasks/badges"
-import { useResource, useTasks } from "@/features/tasks/hooks"
-import { inBucket, sortTasks } from "@/features/tasks/logic"
-
-const year = new Date().getFullYear()
+import { sortTasks } from "@/features/tasks/logic"
 
 export function EmployeeDashboard() {
   const { employee } = useAuth()
@@ -30,40 +23,50 @@ export function EmployeeDashboard() {
 }
 
 function Dashboard({ employee }: { employee: Employee }) {
-  const my = useMyAttendance()
-  const { settings } = useAttendanceSettings()
-  const tasks = useTasks(employee.id)
-  const reviews = useResource(`dash:reviews:${employee.id}`, () => listReviews({ employeeId: employee.id }))
-  const ledger = useResource(`points-ledger:${employee.id}`, () => loadLedgerFresh(employee.id))
-  const leave = useLeaveSummary(employee.id, year)
+  const dash = useEmployeeDashboard(employee.id)
+  const { my, attendance, tasks, reviews, ledger, leave } = dash
 
-  const tz = settings?.timezone ?? my.state?.settings.timezone
-  const now = useNow(Boolean(my.state?.attendance?.is_open))
+  const tz = dash.settings?.timezone ?? my?.state.settings.timezone
+  const now = useNow(Boolean(my?.state.attendance?.is_open))
+
+  if (!my || !dash.settings || !attendance || !tasks || !reviews || !ledger || !leave)
+    return dash.error ? (
+      <EmptyState
+        icon={AlertTriangle}
+        title="Could not load the dashboard"
+        description={dash.error}
+        action={<Button variant="outline" onClick={dash.reload}>Try again</Button>}
+      />
+    ) : (
+      <DashboardSkeleton />
+    )
+
   const state = my.state
-  const live = state ? liveTotals(state, my.receivedAt, now) : null
-  const label = state ? phaseLabel[getPhase(state)] : null
-  const a = state?.attendance ?? null
-  const allowance = a?.break_allowance_seconds ?? (state ? state.settings.break_allowance_minutes * 60 : 0)
+  const live = liveTotals(state, my.receivedAt, now)
+  const label = phaseLabel[getPhase(state)]
+  const a = state.attendance
+  const allowance = a?.break_allowance_seconds ?? state.settings.break_allowance_minutes * 60
 
-  const open = sortTasks((tasks.data ?? []).filter((t) => t.status !== "completed"))
-  const assigned = (tasks.data ?? []).filter((t) => inBucket(t, "assigned")).length
-
-  const totals = ledger.data ? summarize(ledger.data, tz) : null
-  const monthPoints = totals ? (totals.months[monthOf(new Date().toISOString(), tz)] ?? 0) : undefined
-
-  const final = reviews.data ? finalReviews(reviews.data) : []
-  const quality = average(final.map((r) => r.overall))
-  const feedback = (reviews.data ?? [])
+  const open = sortTasks(tasks.filter((t) => t.status !== "completed"))
+  const feedback = reviews
     .filter((r) => r.note || r.positive || r.mistakes || r.improvements || r.suggestions)
     .slice(0, 3)
 
-  const s = leave.data
-  const available = s ? Math.max(s.remaining - s.pending_days, 0) : undefined
-  const error = my.error ?? tasks.error ?? reviews.error ?? ledger.error ?? leave.error
-
   return (
     <div className="grid gap-6">
-      <ErrorNote>{error}</ErrorNote>
+      <ErrorNote>{dash.error}</ErrorNote>
+      <div className="-mb-3 flex justify-end">
+        <Freshness updatedAt={dash.updatedAt} fetching={dash.fetching} onRefresh={dash.reload} />
+      </div>
+      <EmployeeCharts
+        records={attendance}
+        tasks={tasks}
+        reviews={reviews}
+        ledger={ledger}
+        leave={leave}
+        year={dash.year}
+        settings={dash.settings}
+      />
 
       <Card>
         <CardHeader>
@@ -99,20 +102,6 @@ function Dashboard({ employee }: { employee: Employee }) {
           </div>
         </CardContent>
       </Card>
-
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-3 xl:grid-cols-6">
-        <StatCard label="Assigned tasks" icon={ListChecks} value={tasks.data ? assigned : undefined} hint="Open, set by admin" />
-        <StatCard label="Pending tasks" icon={ClipboardList} value={tasks.data ? open.length : undefined} hint="Not completed yet" />
-        <StatCard label="Current points" icon={Wallet} value={totals?.balance} />
-        <StatCard label="Points this month" icon={Trophy} value={monthPoints === undefined ? undefined : signed(monthPoints)} />
-        <StatCard label="Average quality" icon={Star} value={reviews.data ? score(quality) : undefined} hint={reviews.data ? `${final.length} approved reviews` : undefined} />
-        <StatCard
-          label="Leave balance"
-          icon={CalendarOff}
-          value={available === undefined ? undefined : fmtDays(available)}
-          hint={s ? `of ${fmtDays(s.allocated)} days in ${year}` : undefined}
-        />
-      </div>
 
       <div className="grid items-start gap-4 lg:grid-cols-2">
         <Card>
@@ -172,10 +161,6 @@ function Dashboard({ employee }: { employee: Employee }) {
         </Card>
       </div>
 
-      <div className="grid items-start gap-4 lg:grid-cols-2">
-        <QualityTrend rows={final} timeZone={tz} />
-        {ledger.data && <MonthlyChart entries={ledger.data} timeZone={tz} />}
-      </div>
     </div>
   )
 }

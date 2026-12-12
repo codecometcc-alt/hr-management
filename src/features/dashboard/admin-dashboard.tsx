@@ -1,31 +1,17 @@
 import * as React from "react"
 import { Link } from "react-router"
-import {
-  AlertTriangle,
-  Briefcase,
-  CalendarCheck,
-  CalendarOff,
-  CheckCircle2,
-  ClipboardCheck,
-  ClipboardList,
-  Clock,
-  Coffee,
-  ListChecks,
-  UserX,
-  Users,
-} from "lucide-react"
+import { AlertTriangle } from "lucide-react"
 import { EmptyState } from "@/components/shared/empty-state"
-import { LoadingScreen } from "@/components/shared/loading-screen"
-import { StatCard } from "@/components/shared/stat-card"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { AdminCharts } from "@/features/dashboard/admin-charts"
 import { useAdminDashboard } from "@/features/dashboard/hooks"
+import { DashboardSkeleton, Freshness } from "@/features/dashboard/widgets"
 import { EmployeeAvatar } from "@/features/employees/employee-avatar"
 import type { Employee } from "@/features/employees/types"
 import { score } from "@/features/reviews/logic"
 import { ErrorNote } from "@/features/tasks/badges"
-import { formatDate } from "@/lib/format"
 import { cn } from "@/lib/utils"
 
 function Section({ title, description, children }: { title: string; description?: string; children: React.ReactNode }) {
@@ -80,7 +66,7 @@ function ListCard({
 }
 
 export function AdminDashboard() {
-  const { data, error, reload } = useAdminDashboard()
+  const { data, error, reload, updatedAt, fetching } = useAdminDashboard()
 
   if (!data)
     return error ? (
@@ -91,15 +77,10 @@ export function AdminDashboard() {
         action={<Button variant="outline" onClick={reload}>Try again</Button>}
       />
     ) : (
-      <LoadingScreen label="Loading dashboard…" />
+      <DashboardSkeleton />
     )
 
-  const { attendance: a, tasks: t, ranks, people, issues, today, settings } = data
-  const absentHint = !a.workingDay
-    ? "Not a working day"
-    : a.notYetIn > 0
-      ? `${a.notYetIn} not in yet · counted absent after ${settings.expected_start_time.slice(0, 5)} + ${settings.late_grace_minutes} min`
-      : "No check-in and no leave"
+  const { tasks: t, ranks, people, issues } = data
 
   const pending = [
     { label: "Awaiting quality review", count: t.under_review, to: "/admin/work-reviews" },
@@ -109,30 +90,13 @@ export function AdminDashboard() {
   ]
 
   return (
-    <div className="grid gap-8">
+    <div className="grid gap-6">
       <ErrorNote>{error}</ErrorNote>
 
-      <Section title="Attendance today" description={`${formatDate(today)} · ${settings.timezone}`}>
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-          <StatCard label="Total employees" icon={Users} value={a.total} hint="Active staff" />
-          <StatCard label="Present" icon={CalendarCheck} value={a.present} hint="Checked in today" />
-          <StatCard label="Absent" icon={UserX} value={a.absent} hint={absentHint} />
-          <StatCard label="On approved leave" icon={CalendarOff} value={a.onLeave} hint="Not counted as absent" />
-          <StatCard label="Currently working" icon={Briefcase} value={a.working} hint="Checked in, not on break" />
-          <StatCard label="On break" icon={Coffee} value={a.onBreak} hint="Running or paused" />
-          <StatCard label="Late arrivals" icon={Clock} value={a.late} hint="Today" />
-        </div>
-      </Section>
-
-      <Section title="Tasks">
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
-          <StatCard label="Total tasks" icon={ListChecks} value={t.total} hint={`${t.assigned} open, set by admin`} />
-          <StatCard label="Completed" icon={CheckCircle2} value={t.completed} />
-          <StatCard label="In progress" icon={ClipboardList} value={t.in_progress} />
-          <StatCard label="Overdue" icon={AlertTriangle} value={t.overdue} hint="Past deadline" />
-          <StatCard label="Awaiting review" icon={ClipboardCheck} value={t.under_review} />
-        </div>
-      </Section>
+      <div className="-mb-3 flex justify-end">
+        <Freshness updatedAt={updatedAt} fetching={fetching} onRefresh={reload} />
+      </div>
+      <AdminCharts data={data} />
 
       <Section title="Pending actions" description="Things that need an admin.">
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
