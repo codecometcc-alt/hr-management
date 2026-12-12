@@ -1,5 +1,5 @@
 import * as React from "react"
-import type { Contact, Conversation } from "./types"
+import type { ChatMessage, Contact, Conversation } from "./types"
 
 export type ChatContextValue = {
   me: string
@@ -12,8 +12,11 @@ export type ChatContextValue = {
   /** False while the live connection is down. */
   connected: boolean
   refresh: () => Promise<void>
-  /** The open thread registers itself to hear about its own messages. */
-  watch: (conversationId: string, onChange: () => void) => () => void
+  /**
+   * The open thread registers itself to hear about its own messages. It is given
+   * the changed message, or nothing when it should reload (after reconnecting).
+   */
+  watch: (conversationId: string, onChange: (message?: ChatMessage) => void) => () => void
 }
 
 export const ChatContext = React.createContext<ChatContextValue | null>(null)

@@ -26,13 +26,22 @@ export function ChatProvider({ role, children }: Props) {
   const [connected, setConnected] = React.useState(true)
 
   const listRef = React.useRef<Conversation[]>([])
-  const watchers = React.useRef(new Map<string, () => void>())
+  const watchers = React.useRef(new Map<string, (message?: ChatMessage) => void>())
 
-  const refresh = React.useCallback(async () => {
+  const running = React.useRef<Promise<void> | null>(null)
+  const again = React.useRef(false)
+  const snapshot = React.useRef("")
+
+  const load = React.useCallback(async () => {
     try {
       const list = await listConversations()
-      listRef.current = list
-      setConversations(list)
+      // Skip the re-render when nothing changed.
+      const next = JSON.stringify(list)
+      if (next !== snapshot.current) {
+        snapshot.current = next
+        listRef.current = list
+        setConversations(list)
+      }
       setError(null)
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not load your chats.")
@@ -41,7 +50,24 @@ export function ChatProvider({ role, children }: Props) {
     }
   }, [])
 
-  const watch = React.useCallback((id: string, onChange: () => void) => {
+  /** Many callers at once share one request, plus one more if something changed meanwhile. */
+  const refresh = React.useCallback(() => {
+    if (running.current) {
+      again.current = true
+      return running.current
+    }
+    running.current = (async () => {
+      do {
+        again.current = false
+        await load()
+      } while (again.current)
+    })().finally(() => {
+      running.current = null
+    })
+    return running.current
+  }, [load])
+
+  const watch = React.useCallback((id: string, onChange: (message?: ChatMessage) => void) => {
     watchers.current.set(id, onChange)
     return () => void watchers.current.delete(id)
   }, [])
@@ -88,7 +114,7 @@ export function ChatProvider({ role, children }: Props) {
       .channel(`chat-db:${me}:${crypto.randomUUID()}`)
       .on("postgres_changes", { event: "*", schema: "public", table: "chat_messages" }, (change) => {
         const message = change.new as ChatMessage
-        if (message.conversation_id) watchers.current.get(message.conversation_id)?.()
+        if (message.conversation_id) watchers.current.get(message.conversation_id)?.(message)
         if (change.eventType === "INSERT") void announce(message)
         refreshSoon()
       })
@@ -101,7 +127,10 @@ export function ChatProvider({ role, children }: Props) {
 
     const closePresence = openPrivateChannel("chat-presence", me, (presence) => {
       presence
-        .on("presence", { event: "sync" }, () => setOnline(new Set(Object.keys(presence.presenceState()))))
+        .on("presence", { event: "sync" }, () => {
+          const ids = Object.keys(presence.presenceState())
+          setOnline((old) => (old.size === ids.length && ids.every((id) => old.has(id)) ? old : new Set(ids)))
+        })
         .subscribe((status) => {
           if (status === "SUBSCRIBED") void presence.track({ at: Date.now() })
         })

@@ -37,6 +37,21 @@ export function conversationName(c: Conversation, me: string) {
   return c.members.find((m) => m.id !== me)?.full_name ?? "Chat"
 }
 
+export function conversationPhoto(c: Conversation, me: string) {
+  return c.is_group ? c.avatar_path : (c.members.find((m) => m.id !== me)?.avatar_path ?? null)
+}
+
+/** The size an image should be drawn at so its longest side is at most `max`. */
+export function fitWithin(width: number, height: number, max: number) {
+  const scale = Math.min(1, max / Math.max(width, height))
+  return { width: Math.round(width * scale), height: Math.round(height * scale) }
+}
+
+export function taskOwnerLabel(assigneeId: string, name: string | null | undefined, me: string) {
+  if (assigneeId === me) return "Your task"
+  return name ? `${name}'s task` : "Another person's task"
+}
+
 /** True when every other member has opened the chat since the message was sent. */
 export function isRead(m: ChatMessage, c: Conversation, me: string) {
   const others = c.members.filter((x) => x.id !== me)
@@ -48,6 +63,7 @@ export function previewText(m: ChatMessage | null) {
   if (m.deleted_at) return "This message was deleted"
   if (m.kind === "image") return m.body ? `📷 ${m.body}` : "📷 Photo"
   if (m.kind === "voice") return `🎤 Voice message (${clock(m.duration_seconds ?? 0)})`
+  if (m.kind === "task") return `📋 Task: ${m.body ?? ""}`
   return m.body ?? ""
 }
 

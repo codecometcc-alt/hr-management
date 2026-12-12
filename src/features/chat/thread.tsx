@@ -1,28 +1,34 @@
 import * as React from "react"
-import { ArrowLeft, Timer, TimerOff } from "lucide-react"
+import { ArrowLeft, Pin, PinOff, Timer, TimerOff } from "lucide-react"
 import { Link } from "react-router"
 import { Button } from "@/components/ui/button"
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuLabel,
   DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
+import { useAuth } from "@/features/auth/auth-context"
 import { cn } from "@/lib/utils"
-import { deleteMessage, setDisappearing } from "./api"
+import { deleteMessage, setDisappearing, setPinned } from "./api"
 import { ChatAvatar } from "./chat-avatar"
 import { useChat } from "./chat-context"
 import { Composer } from "./composer"
-import { conversationName, dayLabel, disappearOptions, isRead } from "./logic"
+import { GroupInfoDialog } from "./group-info-dialog"
+import { conversationName, conversationPhoto, dayLabel, disappearOptions, isRead } from "./logic"
 import { MessageBubble } from "./message-bubble"
+import { ShareTaskDialog } from "./share-task-dialog"
 import type { Conversation, UiMessage } from "./types"
 import { useThread } from "./use-thread"
 
 export function Thread({ conversation, backTo }: { conversation: Conversation; backTo: string }) {
   const { me, online, refresh, connected } = useChat()
+  const { role } = useAuth()
   const myName = conversation.members.find((m) => m.id === me)?.full_name ?? "Someone"
   const thread = useThread(conversation.id, myName)
   const [replyId, setReplyId] = React.useState<string | null>(null)
   const [dropped, setDropped] = React.useState<File | null>(null)
   const [problem, setProblem] = React.useState<string | null>(null)
+  const [infoOpen, setInfoOpen] = React.useState(false)
+  const [sharing, setSharing] = React.useState(false)
   const scroller = React.useRef<HTMLDivElement>(null)
   const stick = React.useRef(true)
 
@@ -49,11 +55,19 @@ export function Thread({ conversation, backTo }: { conversation: Conversation; b
     : isOnline ? "online" : "offline"
 
   const timer = conversation.disappear_seconds
-  const run = (action: Promise<unknown>) =>
-    void action
-      .then(() => Promise.all([thread.sync(), refresh()]))
-      .then(() => setProblem(null))
-      .catch((e: unknown) => setProblem(e instanceof Error ? e.message : "Something went wrong."))
+  const { sync } = thread
+  // Stable functions, so memoised messages are not redrawn needlessly.
+  const run = React.useCallback(
+    (action: Promise<unknown>) =>
+      void action
+        .then(() => Promise.all([sync(), refresh()]))
+        .then(() => setProblem(null))
+        .catch((e: unknown) => setProblem(e instanceof Error ? e.message : "Something went wrong.")),
+    [sync, refresh]
+  )
+  const remove = React.useCallback((id: string) => run(deleteMessage(id)), [run])
+  const { retry } = thread
+  const resend = React.useCallback((id: string) => void retry(id), [retry])
 
   return (
     <section
@@ -69,11 +83,23 @@ export function Thread({ conversation, backTo }: { conversation: Conversation; b
         <Button variant="ghost" size="icon-sm" className="md:hidden" aria-label="Back to chats" render={<Link to={backTo} />} nativeButton={false}>
           <ArrowLeft />
         </Button>
-        <ChatAvatar name={name} path={other?.avatar_path} group={conversation.is_group} online={isOnline} />
-        <div className="min-w-0 flex-1">
-          <h2 className="truncate text-sm font-semibold">{name}</h2>
-          <p className={cn("truncate text-xs text-muted-foreground", thread.typing && "text-emerald-600 dark:text-emerald-400")} aria-live="polite">{status}</p>
-        </div>
+        <button
+          type="button"
+          disabled={!conversation.is_group}
+          onClick={() => setInfoOpen(true)}
+          aria-label={conversation.is_group ? "Group info" : undefined}
+          className="flex min-w-0 flex-1 items-center gap-3 rounded-md text-left outline-none enabled:cursor-pointer focus-visible:ring-3 focus-visible:ring-ring/50"
+        >
+          <ChatAvatar name={name} path={conversationPhoto(conversation, me)} group={conversation.is_group} online={isOnline} />
+          <span className="min-w-0 flex-1">
+            <span className="block truncate text-sm font-semibold">{name}</span>
+            <span className={cn("block truncate text-xs text-muted-foreground", thread.typing && "text-emerald-600 dark:text-emerald-400")} aria-live="polite">{status}</span>
+          </span>
+        </button>
+        <Button variant="ghost" size="icon-sm" aria-label={conversation.pinned_at ? "Unpin chat" : "Pin chat"} aria-pressed={!!conversation.pinned_at}
+          onClick={() => run(setPinned(conversation.id, !conversation.pinned_at))}>
+          {conversation.pinned_at ? <PinOff /> : <Pin />}
+        </Button>
         <DropdownMenu>
           <DropdownMenuTrigger render={<Button variant="ghost" size="sm" aria-label="Disappearing messages" />}>
             {timer ? <Timer /> : <TimerOff />}
@@ -137,10 +163,12 @@ export function Thread({ conversation, backTo }: { conversation: Conversation; b
                       mine={m.sender_id === me}
                       read={isRead(m, conversation, me)}
                       senderName={conversation.is_group && m.sender_id !== me && firstOfRun ? nameOf(m.sender_id) : undefined}
-                      quoted={quote(m.reply_to) ?? undefined}
-                      onReply={() => setReplyId(m.id)}
-                      onDelete={() => run(deleteMessage(m.id))}
-                      onRetry={() => void thread.retry(m.id)}
+                      quoted={quote(m.reply_to)?.message}
+                      quotedName={quote(m.reply_to)?.name}
+                      taskHref={m.meta && role && (role === "admin" || m.meta.assignee_id === me) ? `/${role}/tasks/${m.meta.task_id}` : undefined}
+                      onReply={setReplyId}
+                      onDelete={remove}
+                      onRetry={resend}
                     />
                   </div>
                 )}
@@ -158,6 +186,7 @@ export function Thread({ conversation, backTo }: { conversation: Conversation; b
         replyTo={quote(replyId)}
         onCancelReply={() => setReplyId(null)}
         onTyping={thread.notifyTyping}
+        onShareTask={() => setSharing(true)}
         onSend={(content) => {
           thread.send(content, replyId)
           setReplyId(null)
@@ -165,6 +194,19 @@ export function Thread({ conversation, backTo }: { conversation: Conversation; b
         dropped={dropped}
         onDropHandled={() => setDropped(null)}
       />
+
+      {sharing && (
+        <ShareTaskDialog
+          onClose={() => setSharing(false)}
+          onShare={(task) => {
+            thread.send({ kind: "task", taskId: task.id, title: task.title }, null)
+            setSharing(false)
+          }}
+        />
+      )}
+      {infoOpen && conversation.is_group && (
+        <GroupInfoDialog conversation={conversation} onClose={() => setInfoOpen(false)} leftTo={backTo} />
+      )}
     </section>
   )
 }

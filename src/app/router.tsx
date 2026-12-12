@@ -12,7 +12,7 @@ import { EmployeeAttendancePage } from "@/pages/employee/attendance"
 import { EmployeeOverviewPage } from "@/pages/employee/overview"
 import { EmployeeProfilePage } from "@/pages/employee/profile"
 import { AdminLeavesPage, EmployeeLeavesPage } from "@/pages/leaves"
-import { ChatPage } from "@/pages/chat"
+import { ChatPage } from "@/pages/chat-lazy"
 import { LoginPage } from "@/pages/login"
 import { ModulePage } from "@/pages/module-page"
 import { NotFoundPage } from "@/pages/not-found"
@@ -117,4 +117,3 @@ export const router = createBrowserRouter([
   roleRoutes("employee"),
   { path: "*", element: <NotFoundPage /> },
 ])
-

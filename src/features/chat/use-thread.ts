@@ -10,7 +10,7 @@ type Pending = { content: Outgoing; replyTo: string | null }
 
 /** Everything one open conversation needs. Mount it with `key={conversationId}`. */
 export function useThread(conversationId: string, myName: string) {
-  const { me, watch, refresh } = useChat()
+  const { me, watch } = useChat()
   const [messages, setMessages] = React.useState<UiMessage[]>([])
   const [loading, setLoading] = React.useState(true)
   const [error, setError] = React.useState<string | null>(null)
@@ -22,8 +22,9 @@ export function useThread(conversationId: string, myName: string) {
   const lastTyped = React.useRef(0)
 
   const seen = React.useCallback(() => {
-    if (!document.hidden) void markRead(conversationId).then(refresh).catch(() => undefined)
-  }, [conversationId, refresh])
+    // The list updates itself through the live subscription.
+    if (!document.hidden) void markRead(conversationId).catch(() => undefined)
+  }, [conversationId])
 
   const sync = React.useCallback(
     async (first = false) => {
@@ -44,7 +45,12 @@ export function useThread(conversationId: string, myName: string) {
 
   React.useEffect(() => {
     void sync(true)
-    const stop = watch(conversationId, () => void sync())
+    const stop = watch(conversationId, (message) => {
+      if (!message) return void sync()
+      // Use the row that arrived instead of downloading the whole page again.
+      setMessages((current) => mergeMessages(current, [message]))
+      if (message.sender_id !== me) seen()
+    })
     let hide = 0
     const close = openPrivateChannel(`chat-typing:${conversationId}`, me, (channel) => {
       typingChannel.current = channel
@@ -65,7 +71,7 @@ export function useThread(conversationId: string, myName: string) {
       window.clearTimeout(hide)
       window.clearInterval(tick)
     }
-  }, [conversationId, me, sync, watch])
+  }, [conversationId, me, sync, watch, seen])
 
   const notifyTyping = React.useCallback(() => {
     if (Date.now() - lastTyped.current < 2000) return
@@ -85,33 +91,34 @@ export function useThread(conversationId: string, myName: string) {
         outbox.current.delete(id)
         setMessages((list) => mergeMessages(list, [saved]))
         setError(null)
-        void refresh()
       } catch (e) {
         mark("failed")
         setError(e instanceof Error ? e.message : "Could not send the message.")
       }
     },
-    [conversationId, me, refresh]
+    [conversationId, me]
   )
 
   const send = React.useCallback(
     (content: Outgoing, replyTo: string | null) => {
       const id = crypto.randomUUID()
       outbox.current.set(id, { content, replyTo })
+      const file = content.kind === "image" || content.kind === "voice" ? content.file : null
       const draft: UiMessage = {
         id,
         conversation_id: conversationId,
         sender_id: me,
         kind: content.kind,
-        body: content.kind === "voice" ? null : content.body,
+        body: content.kind === "voice" ? null : content.kind === "task" ? content.title : content.body,
         media_path: null,
         duration_seconds: content.kind === "voice" ? content.duration : null,
         reply_to: replyTo,
         created_at: new Date().toISOString(),
         expires_at: null,
         deleted_at: null,
+        meta: null,
         status: "sending",
-        localUrl: content.kind === "text" ? undefined : URL.createObjectURL(content.file),
+        localUrl: file ? URL.createObjectURL(file) : undefined,
       }
       setMessages((list) => mergeMessages(list, [draft]))
       void deliver(id)

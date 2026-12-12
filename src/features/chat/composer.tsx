@@ -1,6 +1,7 @@
 import * as React from "react"
-import { ImagePlus, Mic, SendHorizontal, Trash2, X } from "lucide-react"
+import { ClipboardList, ImagePlus, Mic, SendHorizontal, Trash2, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import { shrinkImage } from "./image"
 import { checkImage, clock, IMAGE_TYPES, previewText } from "./logic"
 import type { Outgoing, UiMessage } from "./types"
 import { useVoiceRecorder } from "./use-voice-recorder"
@@ -10,12 +11,13 @@ type Props = {
   onCancelReply: () => void
   onSend: (content: Outgoing) => void
   onTyping: () => void
+  onShareTask: () => void
   /** An image dropped onto the conversation. */
   dropped: File | null
   onDropHandled: () => void
 }
 
-export function Composer({ replyTo, onCancelReply, onSend, onTyping, dropped, onDropHandled }: Props) {
+export function Composer({ replyTo, onCancelReply, onSend, onTyping, onShareTask, dropped, onDropHandled }: Props) {
   const [text, setText] = React.useState("")
   const [photo, setPhoto] = React.useState<{ file: File; url: string } | null>(null)
   const [problem, setProblem] = React.useState<string | null>(null)
@@ -44,13 +46,15 @@ export function Composer({ replyTo, onCancelReply, onSend, onTyping, dropped, on
 
   const ready = photo !== null || text.trim() !== ""
 
-  function submit() {
+  async function submit() {
     if (!ready) return
-    if (photo) onSend({ kind: "image", file: photo.file, body: text.trim() })
-    else onSend({ kind: "text", body: text.trim() })
+    const body = text.trim()
+    const picture = photo
     setText("")
     setPhoto(null)
     setProblem(null)
+    if (picture) onSend({ kind: "image", file: await shrinkImage(picture.file), body })
+    else onSend({ kind: "text", body })
   }
 
   return (
@@ -91,6 +95,7 @@ export function Composer({ replyTo, onCancelReply, onSend, onTyping, dropped, on
               e.target.value = ""
             }} />
           <Button variant="ghost" size="icon" aria-label="Send a photo" onClick={() => picker.current?.click()}><ImagePlus /></Button>
+          <Button variant="ghost" size="icon" aria-label="Share a task" onClick={onShareTask}><ClipboardList /></Button>
           <textarea
             value={text}
             rows={1}
@@ -112,13 +117,13 @@ export function Composer({ replyTo, onCancelReply, onSend, onTyping, dropped, on
               // Enter sends, Shift+Enter adds a line. Ignore Enter while an IME is composing.
               if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
                 e.preventDefault()
-                submit()
+                void submit()
               }
             }}
           />
           <Button size="icon" className="rounded-full bg-emerald-600 text-white hover:bg-emerald-700"
             aria-label={ready ? "Send" : "Record a voice message"}
-            onClick={ready ? submit : () => void voice.start()}>
+            onClick={() => void (ready ? submit() : voice.start())}>
             {ready ? <SendHorizontal /> : <Mic />}
           </Button>
         </div>

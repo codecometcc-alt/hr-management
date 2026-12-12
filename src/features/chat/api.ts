@@ -1,5 +1,6 @@
 import { AVATAR_BUCKET } from "@/features/employees/api"
 import { supabase } from "@/lib/supabase"
+import { shrinkImage } from "./image"
 import { extensionOf } from "./logic"
 import type { ChatMessage, Contact, Conversation, Outgoing } from "./types"
 
@@ -36,6 +37,11 @@ export async function listMessages(conversationId: string, before?: string) {
 export async function sendMessage(
   id: string, conversationId: string, me: string, content: Outgoing, replyTo: string | null
 ) {
+  if (content.kind === "task")
+    return unwrap<ChatMessage>(
+      await supabase.rpc("chat_share_task", { p_id: id, p_conversation: conversationId, p_task: content.taskId }),
+      "Could not share the task."
+    )
   let path: string | null = null
   if (content.kind !== "text") {
     const type = content.file.type.split(";")[0]
@@ -77,6 +83,33 @@ export async function purgeExpired() {
   if (paths.length === 0) return
   const { error } = await supabase.storage.from(CHAT_BUCKET).remove(paths)
   if (!error) await supabase.rpc("chat_trash_done", { p_paths: paths })
+}
+
+export const addMembers = async (conversationId: string, members: string[]) =>
+  unwrap<void>(await supabase.rpc("chat_add_members", { p_conversation: conversationId, p_members: members }), "Could not add people.")
+
+export const removeMember = async (conversationId: string, member: string) =>
+  unwrap<void>(await supabase.rpc("chat_remove_member", { p_conversation: conversationId, p_member: member }), "Could not remove this person.")
+
+export const leaveGroup = async (conversationId: string) =>
+  unwrap<void>(await supabase.rpc("chat_leave_group", { p_conversation: conversationId }), "Could not leave the group.")
+
+export const renameGroup = async (conversationId: string, title: string) =>
+  unwrap<void>(await supabase.rpc("chat_update_group", { p_conversation: conversationId, p_title: title }), "Could not rename the group.")
+
+export const setPinned = async (conversationId: string, pinned: boolean) =>
+  unwrap<void>(await supabase.rpc("chat_set_pinned", { p_conversation: conversationId, p_pinned: pinned }), "Could not change the pin.")
+
+export async function setGroupPhoto(conversationId: string, file: File) {
+  const photo = await shrinkImage(file, 512)
+  const path = `${conversationId}/group/${crypto.randomUUID()}.${extensionOf(photo.type)}`
+  const { error } = await supabase.storage.from(CHAT_BUCKET).upload(path, photo, { contentType: photo.type })
+  if (error) throw new Error("The picture could not be uploaded.")
+  unwrap<void>(
+    await supabase.rpc("chat_update_group", { p_conversation: conversationId, p_avatar_path: path }),
+    "Could not set the group photo."
+  )
+  void purgeExpired().catch(() => undefined) // removes the previous photo
 }
 
 const urls = new Map<string, { url: Promise<string | null>; until: number }>()

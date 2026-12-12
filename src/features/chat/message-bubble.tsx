@@ -4,7 +4,9 @@ import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { cn } from "@/lib/utils"
 import { mediaUrl } from "./api"
+import { useChat } from "./chat-context"
 import { previewText, timeOf } from "./logic"
+import { TaskShareCard } from "./task-share-card"
 import type { UiMessage } from "./types"
 import { VoicePlayer } from "./voice-player"
 
@@ -28,7 +30,7 @@ function Photo({ url, caption }: { url: string | null; caption: string | null })
   return (
     <>
       <button type="button" onClick={() => setOpen(true)} className="block cursor-zoom-in overflow-hidden rounded-md">
-        <img src={url} alt={caption ?? "Shared photo"} className="max-h-72 min-h-24 w-60 max-w-full object-cover" />
+        <img src={url} loading="lazy" decoding="async" alt={caption ?? "Shared photo"} className="max-h-72 min-h-24 w-60 max-w-full object-cover" />
       </button>
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="max-w-3xl p-3">
@@ -46,14 +48,21 @@ type Props = {
   read: boolean
   /** Shown above the first bubble of a run in group chats. */
   senderName?: string
-  quoted?: { name: string; message: UiMessage }
-  onReply: () => void
-  onDelete: () => void
-  onRetry: () => void
+  quotedName?: string
+  quoted?: UiMessage
+  /** Set when this person is allowed to open the shared task. */
+  taskHref?: string
+  onReply: (id: string) => void
+  onDelete: (id: string) => void
+  onRetry: (id: string) => void
 }
 
-export function MessageBubble({ message: m, mine, read, senderName, quoted, onReply, onDelete, onRetry }: Props) {
+/** Memoised: typing indicators must not redraw every message. */
+export const MessageBubble = React.memo(function MessageBubble({
+  message: m, mine, read, senderName, quotedName, quoted, taskHref, onReply, onDelete, onRetry,
+}: Props) {
   const url = useMedia(m)
+  const { me } = useChat()
   const deleted = m.deleted_at !== null
 
   return (
@@ -68,8 +77,8 @@ export function MessageBubble({ message: m, mine, read, senderName, quoted, onRe
 
         {quoted && !deleted && (
           <div className="mb-1 rounded-md border-l-4 border-emerald-600 bg-black/5 px-2 py-1 text-xs dark:bg-white/10">
-            <p className="font-semibold">{quoted.name}</p>
-            <p className="line-clamp-2 opacity-80">{previewText(quoted.message)}</p>
+            <p className="font-semibold">{quotedName}</p>
+            <p className="line-clamp-2 opacity-80">{previewText(quoted)}</p>
           </div>
         )}
 
@@ -79,7 +88,8 @@ export function MessageBubble({ message: m, mine, read, senderName, quoted, onRe
           <>
             {m.kind === "image" && <Photo url={url} caption={m.body} />}
             {m.kind === "voice" && <VoicePlayer src={url} seconds={m.duration_seconds ?? 0} />}
-            {m.body && <p className="wrap-anywhere whitespace-pre-wrap">{m.body}</p>}
+            {m.kind === "task" && <TaskShareCard title={m.body ?? "Task"} card={m.meta} me={me} href={taskHref} />}
+            {m.kind !== "task" && m.body && <p className="wrap-anywhere whitespace-pre-wrap">{m.body}</p>}
           </>
         )}
 
@@ -94,7 +104,7 @@ export function MessageBubble({ message: m, mine, read, senderName, quoted, onRe
         </p>
 
         {m.status === "failed" && (
-          <button type="button" onClick={onRetry} className="flex cursor-pointer items-center gap-1 text-xs font-medium text-destructive">
+          <button type="button" onClick={() => onRetry(m.id)} className="flex cursor-pointer items-center gap-1 text-xs font-medium text-destructive">
             <RotateCcw className="size-3" /> Not sent. Tap to retry
           </button>
         )}
@@ -106,13 +116,13 @@ export function MessageBubble({ message: m, mine, read, senderName, quoted, onRe
               <ChevronDown className="size-3.5" />
             </DropdownMenuTrigger>
             <DropdownMenuContent>
-              <DropdownMenuItem onClick={onReply}>Reply</DropdownMenuItem>
+              <DropdownMenuItem onClick={() => onReply(m.id)}>Reply</DropdownMenuItem>
               {m.body && <DropdownMenuItem onClick={() => void navigator.clipboard.writeText(m.body ?? "")}>Copy text</DropdownMenuItem>}
-              {mine && <DropdownMenuItem className="text-destructive" onClick={onDelete}>Delete for everyone</DropdownMenuItem>}
+              {mine && <DropdownMenuItem className="text-destructive" onClick={() => onDelete(m.id)}>Delete for everyone</DropdownMenuItem>}
             </DropdownMenuContent>
           </DropdownMenu>
         )}
       </div>
     </div>
   )
-}
+})
