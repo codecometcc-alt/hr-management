@@ -1,6 +1,6 @@
 import * as React from "react"
 import { ArrowLeft, ListChecks, Pencil } from "lucide-react"
-import { Link, useParams } from "react-router"
+import { Link, useNavigate, useParams } from "react-router"
 import { PageHeader } from "@/components/layout/page-header"
 import { EmptyState } from "@/components/shared/empty-state"
 import { LoadingScreen } from "@/components/shared/loading-screen"
@@ -16,6 +16,7 @@ import { useEmployees } from "@/features/employees/hooks"
 import { TaskReviews } from "@/features/reviews/review-views"
 import { addComment, attachFile, removeFile } from "@/features/tasks/api"
 import { ErrorNote, PriorityBadge, TaskStatusBadge } from "@/features/tasks/badges"
+import { DeleteTaskButton } from "@/features/tasks/delete-task-button"
 import { FileList } from "@/features/tasks/file-list"
 import { useTask } from "@/features/tasks/hooks"
 import { activeFiles, isWorkable } from "@/features/tasks/logic"
@@ -64,6 +65,7 @@ function Detail({ task, events, loadError, reload }: { task: Task; events: TaskE
   const { employee: me } = useAuth()
   const { employees } = useEmployees()
   const { settings } = useAttendanceSettings()
+  const navigate = useNavigate()
   const [editing, setEditing] = React.useState(false)
   const [comment, setComment] = React.useState("")
   // Rounds are part of the key so the panels reset after each submission or review.
@@ -84,6 +86,8 @@ function Detail({ task, events, loadError, reload }: { task: Task; events: TaskE
   const open = task.status !== "completed"
   const canEdit = open && (admin || (ownPersonal && task.status !== "under_review"))
   const canReference = open && (admin || ownPersonal)
+  // The database also refuses tasks that have points history.
+  const canDelete = admin || (ownPersonal && open && task.status !== "under_review")
   const byId = admin ? new Map((employees ?? []).map((e) => [e.id, e])) : undefined
   const tz = settings?.timezone
   const references = activeFiles(events, "reference_file")
@@ -94,11 +98,22 @@ function Detail({ task, events, loadError, reload }: { task: Task; events: TaskE
         title={task.title}
         description={admin ? (team ? "Team task" : `Assigned to ${byId?.get(task.assignee_id)?.full_name ?? "…"}`) : undefined}
         actions={
-          canEdit && (
-            <Button variant="outline" onClick={() => setEditing(true)} disabled={!settings || teamState.loading}>
-              <Pencil data-icon="inline-start" /> Edit
-            </Button>
-          )
+          <div className="flex flex-wrap gap-2">
+            {canEdit && (
+              <Button variant="outline" onClick={() => setEditing(true)} disabled={!settings || teamState.loading}>
+                <Pencil data-icon="inline-start" /> Edit
+              </Button>
+            )}
+            {canDelete && (
+              <DeleteTaskButton
+                taskId={task.id}
+                title={task.title}
+                teamSize={team?.members.length}
+                disabled={teamState.loading}
+                onDeleted={() => void navigate(`/${me.role}/tasks`, { replace: true })}
+              />
+            )}
+          </div>
         }
       />
       <ErrorNote>{loadError}</ErrorNote>
