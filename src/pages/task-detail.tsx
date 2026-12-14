@@ -24,6 +24,12 @@ import { TaskFormDialog } from "@/features/tasks/task-form-dialog"
 import { TaskHistory } from "@/features/tasks/task-history"
 import type { Task, TaskEvent } from "@/features/tasks/types"
 import { useAction } from "@/features/tasks/use-action"
+import { addTeamComment } from "@/features/team-tasks/api"
+import { useTeam } from "@/features/team-tasks/hooks"
+import { TeamCard } from "@/features/team-tasks/team-card"
+import { TeamReviewPanel } from "@/features/team-tasks/team-review-panel"
+import { TeamTaskDialog } from "@/features/team-tasks/team-task-dialog"
+import { TeamWorkPanel } from "@/features/team-tasks/team-work-panel"
 import { WorkPanel } from "@/features/tasks/work-panel"
 
 export function TaskDetailPage() {
@@ -60,7 +66,16 @@ function Detail({ task, events, loadError, reload }: { task: Task; events: TaskE
   const { settings } = useAttendanceSettings()
   const [editing, setEditing] = React.useState(false)
   const [comment, setComment] = React.useState("")
-  const { run, busy, error } = useAction(reload)
+  // Rounds are part of the key so the panels reset after each submission or review.
+  const round = events.filter((e) => ["submitted", "approved", "revision_requested"].includes(e.kind)).length
+  // `events.length` reloads shared files after an upload or removal.
+  const teamState = useTeam(task.id, events.length)
+  const team = teamState.data
+  const individual = !teamState.loading && !teamState.error && !team
+  const { run, busy, error } = useAction(() => {
+    reload()
+    teamState.reload()
+  })
   if (!me) return null
 
   const admin = me.role === "admin"
@@ -72,17 +87,15 @@ function Detail({ task, events, loadError, reload }: { task: Task; events: TaskE
   const byId = admin ? new Map((employees ?? []).map((e) => [e.id, e])) : undefined
   const tz = settings?.timezone
   const references = activeFiles(events, "reference_file")
-  // Rounds are part of the key so the panels reset after each submission or review.
-  const round = events.filter((e) => ["submitted", "approved", "revision_requested"].includes(e.kind)).length
 
   return (
     <>
       <PageHeader
         title={task.title}
-        description={admin ? `Assigned to ${byId?.get(task.assignee_id)?.full_name ?? "…"}` : undefined}
+        description={admin ? (team ? "Team task" : `Assigned to ${byId?.get(task.assignee_id)?.full_name ?? "…"}`) : undefined}
         actions={
           canEdit && (
-            <Button variant="outline" onClick={() => setEditing(true)} disabled={!settings}>
+            <Button variant="outline" onClick={() => setEditing(true)} disabled={!settings || teamState.loading}>
               <Pencil data-icon="inline-start" /> Edit
             </Button>
           )
@@ -128,7 +141,7 @@ function Detail({ task, events, loadError, reload }: { task: Task; events: TaskE
                     path: f.file_path ?? "",
                     name: f.meta?.name ?? "file",
                     onRemove:
-                      canReference && (admin || f.actor_id === me.id)
+                      individual && canReference && (admin || f.actor_id === me.id)
                         ? () => void run(() => removeFile(f.id))
                         : undefined,
                   }))}
@@ -142,7 +155,11 @@ function Detail({ task, events, loadError, reload }: { task: Task; events: TaskE
                     onChange={(e) => {
                       const file = e.target.files?.[0]
                       e.target.value = ""
-                      if (file) void run(() => attachFile(task.id, "reference", file))
+                      if (file)
+                        void run(async () => {
+                          const ids = team?.members.map((m) => m.task_id) ?? [task.id]
+                          for (const id of ids) await attachFile(id, "reference", file)
+                        })
                     }}
                   />
                 )}
@@ -150,10 +167,18 @@ function Detail({ task, events, loadError, reload }: { task: Task; events: TaskE
             </CardContent>
           </Card>
 
-          {mine && !admin && isWorkable(task) && (
+          {team && <TeamCard team={team} myId={me.id} />}
+          <ErrorNote>{teamState.error}</ErrorNote>
+          {team && mine && !admin && isWorkable(task) && (
+            <TeamWorkPanel key={`work:${round}`} task={task} team={team} myId={me.id} onDone={() => { reload(); teamState.reload() }} />
+          )}
+          {team && admin && task.status === "under_review" && (
+            <TeamReviewPanel key={`review:${round}`} task={task} team={team} events={events} onDone={reload} />
+          )}
+          {individual && mine && !admin && isWorkable(task) && (
             <WorkPanel key={`work:${round}`} task={task} events={events} onDone={reload} />
           )}
-          {admin && task.status === "under_review" && (
+          {individual && admin && task.status === "under_review" && (
             <ReviewPanel key={`review:${round}`} task={task} events={events} onDone={reload} />
           )}
           {!admin && task.status === "under_review" && (
@@ -173,12 +198,12 @@ function Detail({ task, events, loadError, reload }: { task: Task; events: TaskE
               className="grid gap-2"
               onSubmit={(e) => {
                 e.preventDefault()
-                void run(() => addComment(task.id, comment)).then((ok) => ok && setComment(""))
+                void run(() => (team ? addTeamComment : addComment)(task.id, comment)).then((ok) => ok && setComment(""))
               }}
             >
               <Textarea aria-label="Comment" placeholder="Add a comment" value={comment} maxLength={2000} onChange={(e) => setComment(e.target.value)} />
               <div>
-                <Button type="submit" variant="outline" size="sm" disabled={busy || !comment.trim()}>
+                <Button type="submit" variant="outline" size="sm" disabled={busy || teamState.loading || !comment.trim()}>
                   Add comment
                 </Button>
               </div>
@@ -189,8 +214,19 @@ function Detail({ task, events, loadError, reload }: { task: Task; events: TaskE
         </Card>
       </div>
 
+      {team && (
+        <TeamTaskDialog
+          open={editing}
+          onClose={() => { setEditing(false); reload(); teamState.reload() }}
+          task={task}
+          team={team}
+          employees={employees ?? []}
+          timeZone={tz ?? "UTC"}
+          onSaved={reload}
+        />
+      )}
       <TaskFormDialog
-        open={editing}
+        open={editing && individual}
         onClose={() => { setEditing(false); reload() }}
         task={task}
         employees={admin ? (employees ?? []) : undefined}

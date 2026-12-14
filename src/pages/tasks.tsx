@@ -1,5 +1,5 @@
 import * as React from "react"
-import { Plus } from "lucide-react"
+import { Plus, Users } from "lucide-react"
 import { useNavigate } from "react-router"
 import { PageHeader } from "@/components/layout/page-header"
 import { Button } from "@/components/ui/button"
@@ -7,6 +7,7 @@ import { useAttendanceSettings } from "@/features/attendance/hooks"
 import { useEmployees } from "@/features/employees/hooks"
 import { TaskDashboard } from "@/features/tasks/task-dashboard"
 import { TaskFormDialog } from "@/features/tasks/task-form-dialog"
+import { TeamTaskDialog } from "@/features/team-tasks/team-task-dialog"
 
 export function AdminTasksPage() {
   const { employees } = useEmployees()
@@ -21,6 +22,7 @@ function TasksPage({ basePath, employees }: { basePath: string; employees?: Retu
   const navigate = useNavigate()
   const { settings } = useAttendanceSettings()
   const [creating, setCreating] = React.useState(false)
+  const [creatingTeam, setCreatingTeam] = React.useState(false)
   const admin = Boolean(employees)
 
   return (
@@ -29,9 +31,16 @@ function TasksPage({ basePath, employees }: { basePath: string; employees?: Retu
         title={admin ? "Tasks" : "My Tasks"}
         description={admin ? "Assign, track and review work." : "Your assigned and personal tasks."}
         actions={
-          <Button onClick={() => setCreating(true)} disabled={!settings}>
-            <Plus data-icon="inline-start" /> {admin ? "Assign task" : "Personal task"}
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            {admin && (
+              <Button variant="outline" onClick={() => setCreatingTeam(true)} disabled={!settings}>
+                <Users data-icon="inline-start" /> Team task
+              </Button>
+            )}
+            <Button onClick={() => setCreating(true)} disabled={!settings}>
+              <Plus data-icon="inline-start" /> {admin ? "Assign task" : "Personal task"}
+            </Button>
+          </div>
         }
       />
       <TaskDashboard basePath={basePath} employees={employees ?? undefined} />
@@ -42,6 +51,15 @@ function TasksPage({ basePath, employees }: { basePath: string; employees?: Retu
         timeZone={settings?.timezone ?? "UTC"}
         onSaved={(id) => void navigate(`${basePath}/${id}`)}
       />
+      {employees && (
+        <TeamTaskDialog
+          open={creatingTeam}
+          onClose={() => setCreatingTeam(false)}
+          employees={employees}
+          timeZone={settings?.timezone ?? "UTC"}
+          onSaved={(id) => void navigate(`${basePath}/${id}`)}
+        />
+      )}
     </>
   )
 }

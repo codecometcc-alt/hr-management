@@ -15,6 +15,7 @@ import { formatDateTime } from "@/features/attendance/format"
 import type { Employee } from "@/features/employees/types"
 import { PriorityBadge, TaskStatusBadge } from "@/features/tasks/badges"
 import type { Task } from "@/features/tasks/types"
+import { useTeamTaskIds } from "@/features/team-tasks/hooks"
 
 type Props = {
   tasks: Task[]
@@ -26,6 +27,7 @@ type Props = {
 }
 
 export function TaskTable({ tasks, basePath, timeZone, employees }: Props) {
+  const teamIds = useTeamTaskIds().data
   if (tasks.length === 0)
     return (
       <EmptyState
@@ -58,6 +60,11 @@ export function TaskTable({ tasks, basePath, timeZone, employees }: Props) {
                 >
                   {t.title}
                 </Link>
+                {teamIds?.has(t.id) && (
+                  <Badge variant="outline" className="ml-2">
+                    Team
+                  </Badge>
+                )}
                 {t.is_personal && (
                   <Badge variant="outline" className="ml-2">
                     Personal
