@@ -86,8 +86,6 @@ function Detail({ task, events, loadError, reload }: { task: Task; events: TaskE
   const open = task.status !== "completed"
   const canEdit = open && (admin || (ownPersonal && task.status !== "under_review"))
   const canReference = open && (admin || ownPersonal)
-  // The database also refuses tasks that have points history.
-  const canDelete = admin || (ownPersonal && open && task.status !== "under_review")
   const byId = admin ? new Map((employees ?? []).map((e) => [e.id, e])) : undefined
   const tz = settings?.timezone
   const references = activeFiles(events, "reference_file")
@@ -104,7 +102,7 @@ function Detail({ task, events, loadError, reload }: { task: Task; events: TaskE
                 <Pencil data-icon="inline-start" /> Edit
               </Button>
             )}
-            {canDelete && (
+            {admin && (
               <DeleteTaskButton
                 taskId={task.id}
                 title={task.title}
